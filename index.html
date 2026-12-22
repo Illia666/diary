@@ -58,6 +58,11 @@ label{display:block;font-weight:600;color:var(--muted)}
 label>*{display:block;width:100%}
 #formMsg{color:var(--red)}
 #co input{width:auto}
+#coBox summary{cursor:pointer;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fafbff;color:var(--ink);font-weight:400}
+#co{max-height:210px;overflow:auto;margin-top:4px;border:1.5px solid var(--line);border-radius:10px;padding:4px}
+#co label{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;color:var(--ink);font-weight:400}
+#co label:hover{background:var(--bg)}
+#co label>*{display:inline;width:auto;margin:0}
 [hidden]{display:none!important}
 @media(max-width:900px){
 body{height:auto}.top{grid-template-columns:1fr}
@@ -74,7 +79,7 @@ table,tbody,tr,td{display:block;width:100%}
 </header>
 <main>
 <div id="login">
-  <label>Пошта<input id="email" type="email"></label><label>Пароль<input id="code" type="password"></label>
+  <label>ПІБ<select id="user"><option value="">Завантаження списку…</option></select></label><label>Пароль<input id="code" type="password"></label>
   <p><button class="main" id="enter">Увійти</button></p>
 </div>
 <p id="msg" role="status"></p>
@@ -111,7 +116,7 @@ table,tbody,tr,td{display:block;width:100%}
       <label><span id="docLabel">№ наказу</span><input id="doc"></label>
       <label>Термін виконання<input id="due" type="date"></label>
       <label>Відповідальний<select id="who"></select></label>
-      <label>Повтор<select id="repeat"><option value="">Не повторювати</option><option>Щотижня</option><option>Щомісяця</option><option>Щокварталу</option></select></label><label>Посилання на документ<input id="link" type="url" placeholder="https://"></label><div class="wide">Співвиконавці<div id="co" class="row"></div></div>
+      <label>Повтор<select id="repeat"><option value="">Не повторювати</option><option>Щотижня</option><option>Щомісяця</option><option>Щокварталу</option></select></label><label>Посилання на документ<input id="link" type="url" placeholder="https://"></label><div class="wide">Співвиконавці<details id="coBox"><summary id="coSum">Оберіть співвиконавців</summary><div id="co"></div></details></div>
       <label>Статус<select id="status"><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select></label>
       <label class="wide">Зміст документа<textarea id="text" rows="3"></textarea></label>
       <div class="wide row"><button class="main" id="save">Зберегти завдання</button><button id="cancel">Скасувати</button></div>
@@ -123,7 +128,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbxhmz3c_wI9yS8RgYh3VWYx
 const $ = id => document.getElementById(id);
 const LABELS = {'Наказ':'№ наказу','Службова записка':'Вихідний №','Лист':'Вхідний №'};
 const STATUSES = ['В роботі','Виконано','Не виконано'];
-let auth, all = [], admin = false, trash = false, tasks = [], editId = '', day = '';
+let auth, all = [], admin = false, me = '', trash = false, tasks = [], editId = '', day = '';
 let month = new Date(); month.setDate(1);
 
 const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -139,7 +144,7 @@ async function call(name, args, done) {
     const r = await fetch(API_URL, {method: 'POST', body: JSON.stringify({name, auth, args})});
     const res = await r.json();
     if (res.error) throw new Error(res.error);
-    all = res.data.tasks; admin = res.data.admin; fill(res.data.people);
+    all = res.data.tasks; admin = res.data.admin; me = res.data.me; fill(res.data.people);
     if (done) done();
     render();
     $('msg').textContent = '';
@@ -150,19 +155,21 @@ async function call(name, args, done) {
 }
 
 function fill(people) {
-  $('add').hidden = $('trash').hidden = !admin;
+  $('add').hidden = $('trash').hidden = false;
   const old = $('fwho').value, opts = people.map(p => '<option>'+esc(p)+'</option>').join('');
   $('who').innerHTML = '<option value="">Оберіть</option>' + opts;
   $('fwho').innerHTML = '<option value="">Усі виконавці</option>' + opts;
   $('fwho').value = old;
-  $('co').innerHTML = people.map(p => '<span><input type="checkbox" value="'+esc(p)+'"> '+esc(p)+'</span>').join('');
+  $('co').innerHTML = people.map(p => '<label><input type="checkbox" value="'+esc(p)+'"> '+esc(p)+'</label>').join('');
 }
 
 const extra = t => (/^https?:\/\//.test(t.link) ? '<small><a href="'+esc(t.link)+'" target="_blank" rel="noopener">Відкрити документ</a></small>' : '')
   + (t.repeat ? '<small>Повтор: '+esc(t.repeat)+'</small>' : '')
   + '<small style="white-space:pre-wrap">'+esc(t.comments)+'</small>';
 const btn = (act, id, name) => '<button data-'+act+'="'+esc(id)+'">'+name+'</button>';
-const acts = t => t.deleted ? btn('back', t.id, 'Відновити') : btn('com', t.id, 'Коментар') + (admin ? btn('edit', t.id, 'Змінити') + btn('del', t.id, 'Видалити') : '');
+const owner = t => admin || t.author === me;
+const involved = t => owner(t) || t.who.split('; ').includes(me);
+const acts = t => t.deleted ? (owner(t) ? btn('back', t.id, 'Відновити') : '') : (involved(t) ? btn('com', t.id, 'Коментар') : '') + (owner(t) ? btn('edit', t.id, 'Змінити') + btn('del', t.id, 'Видалити') : '');
 
 function left(t) {
   if (t.status === 'Виконано') return '<small>Виконано</small>';
@@ -206,7 +213,7 @@ function render() {
   let last = '';
   const group = t => { const k = t.due.slice(0,7); if (k === last) return ''; last = k; return '<tr class="group"><td colspan="7">'+new Date(k+'-01T00:00').toLocaleDateString('uk-UA',{month:'long',year:'numeric'})+'</td></tr>'; };
   $('rows').innerHTML = list.map(t => group(t)+'<tr class="'+(isLate(t)?'late':'')+'"><td>'+esc(t.n)+'</td><td>'+esc(t.type)+'<small>'+esc(t.doc)+'</small></td><td>'+esc(t.text)+extra(t)+'</td><td>'+ua(t.due)+left(t)+'</td><td>'+esc(t.who)+'<small>Вніс: '+esc(t.author)+'</small></td><td>'
-    + '<select class="s-'+t.status.split(' ')[0]+'" data-status="'+esc(t.id)+'" aria-label="Статус">'+STATUSES.map(s => '<option'+(s===t.status?' selected':'')+'>'+s+'</option>').join('')+'</select></td>'
+    + '<select '+(involved(t) ? '' : 'disabled ')+'class="s-'+t.status.split(' ')[0]+'" data-status="'+esc(t.id)+'" aria-label="Статус">'+STATUSES.map(s => '<option'+(s===t.status?' selected':'')+'>'+s+'</option>').join('')+'</select></td>'
     + '<td><div class="acts">'+acts(t)+'</div></td></tr>').join('')
     || '<tr><td colspan="7">Тут ще немає завдань. Натисніть «+ Нове завдання».</td></tr>';
 }
@@ -217,11 +224,26 @@ function clearForm() {
   $('status').value = 'В роботі';
   document.querySelectorAll('#co input').forEach(c => c.checked = false);
 }
+const coText = () => {
+  const n = [...document.querySelectorAll('#co input:checked')].map(c => c.value);
+  $('coSum').textContent = n.length ? n.join(', ') : 'Оберіть співвиконавців';
+};
+$('co').onchange = coText;
 const typeChanged = () => $('docLabel').textContent = LABELS[$('type').value];
-const openForm = title => { $('dlgTitle').textContent = title; $('formMsg').textContent = ''; typeChanged(); $('dlg').showModal(); };
+const openForm = title => { $('dlgTitle').textContent = title; $('formMsg').textContent = ''; typeChanged(); coText(); $('coBox').open = false; $('dlg').showModal(); };
 const shift = (m) => { month.setMonth(month.getMonth()+m); day = ''; render(); };
 
-$('enter').onclick = () => { auth = {u: $('email').value, p: $('code').value}; call('load', [], () => { $('login').hidden = true; $('app').hidden = false; }); };
+async function loadNames() {
+  try {
+    const res = await (await fetch(API_URL, {method: 'POST', body: JSON.stringify({name: 'names'})})).json();
+    if (res.error) throw new Error(res.error);
+    $('user').innerHTML = '<option value="">Оберіть себе</option>' + res.data.map(p => '<option>'+esc(p)+'</option>').join('');
+  } catch (e) {
+    $('msg').textContent = 'Не вдалося завантажити список: ' + e.message;
+  }
+}
+loadNames();
+$('enter').onclick = () => { auth = {u: $('user').value, p: $('code').value}; call('load', [], () => { $('login').hidden = true; $('app').hidden = false; }); };
 $('code').onkeydown = e => { if (e.key === 'Enter') $('enter').click(); };
 $('today').textContent = new Date().toLocaleDateString('uk-UA', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
 $('type').onchange = typeChanged;
