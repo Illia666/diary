@@ -63,6 +63,11 @@ label>*{display:block;width:100%}
 #co label{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;color:var(--ink);font-weight:400}
 #co label:hover{background:var(--bg)}
 #co label>*{display:inline;width:auto;margin:0}
+tr[data-view]{cursor:pointer}
+#viewBody b{font-size:19px}
+#viewBody dl{display:grid;grid-template-columns:150px 1fr;gap:8px 12px}
+#viewBody dt{color:var(--muted)}
+#viewBody dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 @media(max-width:900px){
 body{height:auto}.top{grid-template-columns:1fr}
@@ -123,6 +128,7 @@ table,tbody,tr,td{display:block;width:100%}
     </div>
   </dialog>
 <dialog id="ext"><b>Продовжити термін</b><div class="grid"><label>Новий термін<input id="extDate" type="date"></label><label class="wide">Пояснення<textarea id="extWhy" rows="3"></textarea></label><div class="wide row"><button class="main" id="extSend">Надіслати керівнику</button><button id="extNo">Скасувати</button></div></div></dialog>
+<dialog id="view"><div id="viewBody"></div><p><button class="main" id="viewClose">Закрити</button></p></dialog>
 </main>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbxhmz3c_wI9yS8RgYh3VWYxve_ggIpsqRHIDa0d8GCSL6k2rrn81-mZMdqVKmMD5y--dA/exec';
@@ -219,7 +225,7 @@ function render() {
     .sort((a,b) => urgent(b) - urgent(a) || a.due.localeCompare(b.due) * $('order').value);
   let last = '';
   const group = t => { const k = urgent(t) ? 'Терміново' : t.due.slice(0,7); if (k === last) return ''; last = k; return '<tr class="group"><td colspan="7">'+(urgent(t) ? k : new Date(k+'-01T00:00').toLocaleDateString('uk-UA',{month:'long',year:'numeric'}))+'</td></tr>'; };
-  $('rows').innerHTML = list.map(t => group(t)+'<tr class="'+(isLate(t)?'late':'')+'"><td>'+esc(t.n)+'</td><td>'+esc(t.type)+'<small>'+esc(t.doc)+'</small></td><td>'+esc(t.text)+extra(t)+'</td><td>'+ua(t.due)+left(t)+'</td><td>'+esc(t.who)+'<small>Вніс: '+esc(t.author)+'</small></td><td>'
+  $('rows').innerHTML = list.map(t => group(t)+'<tr data-view="'+esc(t.id)+'" class="'+(isLate(t)?'late':'')+'"><td>'+esc(t.n)+'</td><td>'+esc(t.type)+'<small>'+esc(t.doc)+'</small></td><td>'+esc(t.text)+extra(t)+'</td><td>'+ua(t.due)+left(t)+'</td><td>'+esc(t.who)+'<small>Вніс: '+esc(t.author)+'</small></td><td>'
     + '<select '+(involved(t) ? '' : 'disabled ')+'class="s-'+t.status.split(' ')[0]+'" data-status="'+esc(t.id)+'" aria-label="Статус">'+STATUSES.map(s => '<option'+(s===t.status?' selected':'')+'>'+s+'</option>').join('')+'</select></td>'
     + '<td><div class="acts">'+acts(t)+'</div></td></tr>').join('')
     || '<tr><td colspan="7">Тут ще немає завдань. Натисніть «+ Нове завдання».</td></tr>';
@@ -287,7 +293,22 @@ $('months').onclick = e => {
 };
 ['order','fwho','fstatus','search'].forEach(id => $(id).oninput = render);
 $('rows').onchange = e => { const id = e.target.dataset.status; if (id) call('status', [id, e.target.value]); };
+$('viewClose').onclick = () => $('view').close();
+function show(t) {
+  const row = (k, v) => v ? '<dt>'+k+'</dt><dd>'+esc(v)+'</dd>' : '';
+  $('viewBody').innerHTML = '<b>'+esc(t.type)+' № '+esc(t.doc)+'</b><dl>'
+    + row('Порядковий №', t.n) + row('Зміст', t.text) + row('Термін виконання', ua(t.due)) + row('Статус', t.status)
+    + row('Пріоритет', t.priority) + row('Відповідальний', t.who.split('; ')[0]) + row('Співвиконавці', t.who.split('; ').slice(1).join('\n'))
+    + row('Вніс', t.author) + row('Внесено', t.created) + row('Змінено', t.changed) + row('Повтор', t.repeat)
+    + row('Запит на новий термін', t.newDue ? ua(t.newDue) + ': ' + t.reason : '') + row('Коментарі', t.comments) + '</dl>'
+    + (/^https?:\/\//.test(t.link) ? '<a href="'+esc(t.link)+'" target="_blank" rel="noopener">Відкрити документ</a>' : '');
+  $('view').showModal();
+}
 $('rows').onclick = e => {
+  if (!e.target.closest('button,select,a')) {
+    const row = e.target.closest('tr[data-view]');
+    if (row) show(all.find(t => t.id === row.dataset.view));
+  }
   const {edit, del, back, com, ext, yes, no} = e.target.dataset;
   if (ext) { extId = ext; $('extDate').value = $('extWhy').value = ''; $('ext').showModal(); }
   if (yes) call('decide', [yes, true]);
