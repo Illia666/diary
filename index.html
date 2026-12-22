@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Щоденник доручень</title>
+<title>Де наказ, Зін?</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
 <style>
 :root{--ink:#14204a;--muted:#6a7394;--accent:#3552d6;--sun:#ffd03b;--bg:#eef1f9;--line:#e2e6f3;--red:#c22f3d}
@@ -74,7 +74,7 @@ table,tbody,tr,td{display:block;width:100%}
 </head>
 <body>
 <header>
-<div><p>Державна служба України у справах дітей</p><h1>Щоденник доручень</h1><p>Управління стратегічного розвитку, аналізу робочих процесів та міжнародного співробітництва</p></div>
+<div><p>Державна служба України у справах дітей</p><h1>Де наказ, Зін?</h1><p>Управління стратегічного розвитку, аналізу робочих процесів та міжнародного співробітництва</p></div>
 <div class="side"><span id="today"></span><button id="add" hidden>+ Нове завдання</button></div>
 </header>
 <main>
@@ -91,7 +91,7 @@ table,tbody,tr,td{display:block;width:100%}
       <div class="row"><button id="prev" aria-label="Попередній місяць">‹</button><b id="mname" style="flex:1;text-align:center"></b><button id="next" aria-label="Наступний місяць">›</button></div>
       <div class="cal" id="cal" style="margin-top:8px"></div>
     </section>
-    <section><b>Нагадування</b><div id="remind"></div></section>
+    <section id="lateBox"><b style="color:var(--red)">Протерміновані</b><div id="late"></div></section><section><b>Нагадування</b><div id="remind"></div></section>
     </aside>
   
   <section>
@@ -116,19 +116,20 @@ table,tbody,tr,td{display:block;width:100%}
       <label><span id="docLabel">№ наказу</span><input id="doc"></label>
       <label>Термін виконання<input id="due" type="date"></label>
       <label>Відповідальний<select id="who"></select></label>
-      <label>Повтор<select id="repeat"><option value="">Не повторювати</option><option>Щотижня</option><option>Щомісяця</option><option>Щокварталу</option></select></label><label>Посилання на документ<input id="link" type="url" placeholder="https://"></label><div class="wide">Співвиконавці<details id="coBox"><summary id="coSum">Оберіть співвиконавців</summary><div id="co"></div></details></div>
+      <label>Повтор<select id="repeat"><option value="">Не повторювати</option><option>Щотижня</option><option>Щомісяця</option><option>Щокварталу</option></select></label><label>Посилання на документ<input id="link" type="url" placeholder="https://"></label><label>Пріоритет<select id="priority"><option value="">Звичайний</option><option>Терміново</option></select></label><div class="wide">Співвиконавці<details id="coBox"><summary id="coSum">Оберіть співвиконавців</summary><div id="co"></div></details></div>
       <label>Статус<select id="status"><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select></label>
       <label class="wide">Зміст документа<textarea id="text" rows="3"></textarea></label>
       <div class="wide row"><button class="main" id="save">Зберегти завдання</button><button id="cancel">Скасувати</button></div>
     </div>
   </dialog>
+<dialog id="ext"><b>Продовжити термін</b><div class="grid"><label>Новий термін<input id="extDate" type="date"></label><label class="wide">Пояснення<textarea id="extWhy" rows="3"></textarea></label><div class="wide row"><button class="main" id="extSend">Надіслати керівнику</button><button id="extNo">Скасувати</button></div></div></dialog>
 </main>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbxhmz3c_wI9yS8RgYh3VWYxve_ggIpsqRHIDa0d8GCSL6k2rrn81-mZMdqVKmMD5y--dA/exec';
 const $ = id => document.getElementById(id);
 const LABELS = {'Наказ':'№ наказу','Службова записка':'Вихідний №','Лист':'Вхідний №'};
 const STATUSES = ['В роботі','Виконано','Не виконано'];
-let auth, all = [], admin = false, me = '', trash = false, tasks = [], editId = '', day = '';
+let auth, all = [], admin = false, me = '', boss = false, extId = '', trash = false, tasks = [], editId = '', day = '';
 let month = new Date(); month.setDate(1);
 
 const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -144,7 +145,7 @@ async function call(name, args, done) {
     const r = await fetch(API_URL, {method: 'POST', body: JSON.stringify({name, auth, args})});
     const res = await r.json();
     if (res.error) throw new Error(res.error);
-    all = res.data.tasks; admin = res.data.admin; me = res.data.me; fill(res.data.people);
+    all = res.data.tasks; admin = res.data.admin; me = res.data.me; boss = res.data.boss; fill(res.data.people);
     if (done) done();
     render();
     $('msg').textContent = '';
@@ -163,13 +164,16 @@ function fill(people) {
   $('co').innerHTML = people.map(p => '<label><input type="checkbox" value="'+esc(p)+'"> '+esc(p)+'</label>').join('');
 }
 
-const extra = t => (/^https?:\/\//.test(t.link) ? '<small><a href="'+esc(t.link)+'" target="_blank" rel="noopener">Відкрити документ</a></small>' : '')
+const urgent = t => t.priority === 'Терміново' && t.status !== 'Виконано';
+const decide = t => boss && t.newDue && !t.deleted ? btn('yes', t.id, 'Погодити') + btn('no', t.id, 'Відхилити') : '';
+const extra = t => (t.priority ? '<small class="bad">● Терміново</small>' : '')
+  + (t.newDue ? '<small class="bad">Просять до '+ua(t.newDue)+': '+esc(t.reason)+'</small>'+decide(t) : '') + (/^https?:\/\//.test(t.link) ? '<small><a href="'+esc(t.link)+'" target="_blank" rel="noopener">Відкрити документ</a></small>' : '')
   + (t.repeat ? '<small>Повтор: '+esc(t.repeat)+'</small>' : '')
   + '<small style="white-space:pre-wrap">'+esc(t.comments)+'</small>';
 const btn = (act, id, name) => '<button data-'+act+'="'+esc(id)+'">'+name+'</button>';
 const owner = t => admin || t.author === me;
 const involved = t => owner(t) || t.who.split('; ').includes(me);
-const acts = t => t.deleted ? (owner(t) ? btn('back', t.id, 'Відновити') : '') : (involved(t) ? btn('com', t.id, 'Коментар') : '') + (owner(t) ? btn('edit', t.id, 'Змінити') + btn('del', t.id, 'Видалити') : '');
+const acts = t => t.deleted ? (owner(t) ? btn('back', t.id, 'Відновити') : '') : (involved(t) ? btn('com', t.id, 'Коментар') : '') + (t.who.split('; ').includes(me) && t.status !== 'Виконано' && !t.newDue ? btn('ext', t.id, 'Продовжити') : '') + (owner(t) ? btn('edit', t.id, 'Змінити') + btn('del', t.id, 'Видалити') : '');
 
 function left(t) {
   if (t.status === 'Виконано') return '<small>Виконано</small>';
@@ -197,9 +201,12 @@ function render() {
   $('months').innerHTML = chip(String(y), 'Увесь рік') + Array.from({length:12}, (_, i) => chip(iso(new Date(y,i,1)).slice(0,7), new Date(y,i,1).toLocaleDateString('uk-UA',{month:'short'}))).join('');
 
   const soon = new Date(); soon.setDate(soon.getDate()+3);
-  const due = tasks.filter(t => t.status !== 'Виконано' && t.due <= iso(soon)).sort((a,b) => a.due.localeCompare(b.due));
+  const item = (t, head) => '<div><b>'+head+'</b>: '+esc(t.type)+' '+esc(t.doc)+', '+esc(t.who)+'</div>';
+  const overdue = tasks.filter(isLate).sort((a,b) => a.due.localeCompare(b.due));
+  $('late').innerHTML = overdue.map(t => item(t, ua(t.due))).join('') || '<p>Протермінованих немає.</p>';
+  const due = tasks.filter(t => t.status !== 'Виконано' && !isLate(t) && t.due <= iso(soon)).sort((a,b) => a.due.localeCompare(b.due));
   $('remind').innerHTML = due.map(t => {
-    const when = isLate(t) ? 'Прострочено' : t.due === iso(new Date()) ? 'Сьогодні' : 'Скоро';
+    const when = t.due === iso(new Date()) ? 'Сьогодні' : 'Скоро';
     return '<div><b>'+when+', '+ua(t.due)+'</b>: '+esc(t.type)+' '+esc(t.doc)+', '+esc(t.who)+'</div>';
   }).join('') || '<p>На найближчі 3 дні термінових завдань немає.</p>';
 
@@ -209,9 +216,9 @@ function render() {
     && (!$('fwho').value || t.who.split('; ').includes($('fwho').value))
     && (!$('fstatus').value || t.status === $('fstatus').value)
     && (t.doc+' '+t.text).toLowerCase().includes(q))
-    .sort((a,b) => a.due.localeCompare(b.due) * $('order').value);
+    .sort((a,b) => urgent(b) - urgent(a) || a.due.localeCompare(b.due) * $('order').value);
   let last = '';
-  const group = t => { const k = t.due.slice(0,7); if (k === last) return ''; last = k; return '<tr class="group"><td colspan="7">'+new Date(k+'-01T00:00').toLocaleDateString('uk-UA',{month:'long',year:'numeric'})+'</td></tr>'; };
+  const group = t => { const k = urgent(t) ? 'Терміново' : t.due.slice(0,7); if (k === last) return ''; last = k; return '<tr class="group"><td colspan="7">'+(urgent(t) ? k : new Date(k+'-01T00:00').toLocaleDateString('uk-UA',{month:'long',year:'numeric'}))+'</td></tr>'; };
   $('rows').innerHTML = list.map(t => group(t)+'<tr class="'+(isLate(t)?'late':'')+'"><td>'+esc(t.n)+'</td><td>'+esc(t.type)+'<small>'+esc(t.doc)+'</small></td><td>'+esc(t.text)+extra(t)+'</td><td>'+ua(t.due)+left(t)+'</td><td>'+esc(t.who)+'<small>Вніс: '+esc(t.author)+'</small></td><td>'
     + '<select '+(involved(t) ? '' : 'disabled ')+'class="s-'+t.status.split(' ')[0]+'" data-status="'+esc(t.id)+'" aria-label="Статус">'+STATUSES.map(s => '<option'+(s===t.status?' selected':'')+'>'+s+'</option>').join('')+'</select></td>'
     + '<td><div class="acts">'+acts(t)+'</div></td></tr>').join('')
@@ -220,7 +227,7 @@ function render() {
 
 function clearForm() {
   editId = '';
-  ['doc','text','due','who','repeat','link'].forEach(id => $(id).value = '');
+  ['doc','text','due','who','repeat','link','priority'].forEach(id => $(id).value = '');
   $('status').value = 'В роботі';
   document.querySelectorAll('#co input').forEach(c => c.checked = false);
 }
@@ -247,13 +254,20 @@ $('enter').onclick = () => { auth = {u: $('user').value, p: $('code').value}; ca
 $('code').onkeydown = e => { if (e.key === 'Enter') $('enter').click(); };
 $('today').textContent = new Date().toLocaleDateString('uk-UA', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
 $('type').onchange = typeChanged;
+$('extNo').onclick = () => $('ext').close();
+$('extSend').onclick = () => {
+  const d = $('extDate').value, why = $('extWhy').value.trim();
+  if (!d || !why) return alert('Вкажіть дату та пояснення');
+  $('ext').close();
+  call('ask', [extId, d, why]);
+};
 $('cancel').onclick = () => $('dlg').close();
 $('add').onclick = () => { clearForm(); openForm('Нове завдання'); };
 $('reload').onclick = () => call('load', []);
 $('trash').onclick = () => { trash = !trash; day = trash ? '2' : ''; $('trash').textContent = trash ? 'До списку' : 'Кошик'; render(); };
 $('save').onclick = () => {
   const t = {id: editId};
-  ['type','doc','text','due','status','repeat','link'].forEach(k => t[k] = $(k).value.trim());
+  ['type','doc','text','due','status','repeat','link','priority'].forEach(k => t[k] = $(k).value.trim());
   const who = $('who').value;
   t.who = who ? [who, ...[...document.querySelectorAll('#co input:checked')].map(c => c.value).filter(n => n !== who)].join('; ') : '';
   call('save', [t], () => { month = new Date(t.due.slice(0,7)+'-01T00:00'); day = ''; $('dlg').close(); });
@@ -274,7 +288,10 @@ $('months').onclick = e => {
 ['order','fwho','fstatus','search'].forEach(id => $(id).oninput = render);
 $('rows').onchange = e => { const id = e.target.dataset.status; if (id) call('status', [id, e.target.value]); };
 $('rows').onclick = e => {
-  const {edit, del, back, com} = e.target.dataset;
+  const {edit, del, back, com, ext, yes, no} = e.target.dataset;
+  if (ext) { extId = ext; $('extDate').value = $('extWhy').value = ''; $('ext').showModal(); }
+  if (yes) call('decide', [yes, true]);
+  if (no) call('decide', [no, false]);
   if (del && confirm('Перемістити в кошик?')) call('trash', [del, true]);
   if (back) call('trash', [back, false]);
   if (com) { const text = prompt('Ваш коментар'); if (text) call('comment', [com, text]); }
@@ -282,7 +299,7 @@ $('rows').onclick = e => {
     const t = all.find(x => x.id === edit), w = t.who.split('; ');
     clearForm();
     editId = edit;
-    ['type','doc','text','due','status','repeat','link'].forEach(k => $(k).value = t[k]);
+    ['type','doc','text','due','status','repeat','link','priority'].forEach(k => $(k).value = t[k]);
     $('who').value = w[0];
     document.querySelectorAll('#co input').forEach(c => c.checked = w.slice(1).includes(c.value));
     openForm('Зміна завдання');
