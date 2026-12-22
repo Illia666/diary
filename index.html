@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Щоденник доручень</title>
+<style>
+:root{--ink:#1a2340;--paper:#fff;--bg:#e9edf3;--line:#cfd6e4;--mark:#fdf3cf;--red:#b3261e;--green:#1f7a4d;--blue:#2451b7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Source Sans 3",system-ui,sans-serif}
+main{max-width:1150px;margin:auto;padding:16px}
+h1{font:700 30px "PT Serif",Georgia,serif;margin:4px 0 14px}
+section,#login{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.wide{grid-column:1/-1}
+label{display:block;font-size:13px;color:#56607a}
+input,select,textarea,button{font:inherit;color:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:4px;background:#fff}
+label>*{display:block;width:100%;color:var(--ink)}
+button{cursor:pointer}
+.main{background:var(--blue);border-color:var(--blue);color:#fff}
+.top{display:grid;grid-template-columns:320px 1fr;gap:12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.cal button{padding:6px 0}
+.cal .has{background:var(--mark);font-weight:700}
+.cal .late{border-color:var(--red);color:var(--red)}
+.cal .on{outline:2px solid var(--blue)}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#remind div{padding:5px 0;border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:850px}
+th,td{border:1px solid var(--line);padding:7px;text-align:left;vertical-align:top}
+th{background:var(--mark)}
+td.text{white-space:pre-wrap;min-width:220px}
+tr.late td{background:#fdecea}
+.s-Виконано{color:var(--green)}.s-Не{color:var(--red)}
+[hidden]{display:none!important}
+@media(max-width:750px){.top{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Щоденник доручень</h1>
+<div id="login">
+  <label>Код доступу<input id="code" type="password"></label>
+  <p><button class="main" id="enter">Увійти</button></p>
+</div>
+<p id="msg" role="status"></p>
+<div id="app" hidden>
+  <div class="top">
+    <section>
+      <div class="row"><button id="prev" aria-label="Попередній місяць">‹</button><b id="mname" style="flex:1;text-align:center"></b><button id="next" aria-label="Наступний місяць">›</button></div>
+      <div class="cal" id="cal" style="margin-top:8px"></div>
+    </section>
+    <section><b>Нагадування</b><div id="remind"></div></section>
+  </div>
+  <section>
+    <div class="grid">
+      <label>Документ<select id="type"><option>Наказ</option><option>Службова записка</option><option>Лист</option></select></label>
+      <label><span id="docLabel">№ наказу</span><input id="doc"></label>
+      <label>Термін виконання<input id="due" type="date"></label>
+      <label>Виконавець<select id="who"></select></label>
+      <label>Хто вніс<select id="author"></select></label>
+      <label>Статус<select id="status"><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select></label>
+      <label class="wide">Зміст документа<textarea id="text" rows="3"></textarea></label>
+      <div class="wide row"><button class="main" id="save">Зберегти завдання</button><button id="cancel">Очистити</button></div>
+    </div>
+  </section>
+  <section>
+    <div class="row">
+      <select id="fwho" aria-label="Фільтр за виконавцем"></select>
+      <select id="fstatus" aria-label="Фільтр за статусом"><option value="">Усі статуси</option><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select>
+      <input id="search" placeholder="Пошук за № або змістом">
+      <button id="all">Показати всі дати</button>
+      <button id="reload">Оновити</button>
+    </div>
+    <div class="scroll" style="margin-top:10px"><table>
+      <thead><tr><th>№</th><th>Документ</th><th>№ документа</th><th>Зміст</th><th>Термін</th><th>Виконавець</th><th>Вніс</th><th>Статус</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+</div>
+</main>
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbxhmz3c_wI9yS8RgYh3VWYxve_ggIpsqRHIDa0d8GCSL6k2rrn81-mZMdqVKmMD5y--dA/exec';
+const $ = id => document.getElementById(id);
+const LABELS = {'Наказ':'№ наказу','Службова записка':'Вихідний №','Лист':'Вхідний №'};
+const STATUSES = ['В роботі','Виконано','Не виконано'];
+let code = '', tasks = [], editId = '', day = '';
+let month = new Date(); month.setDate(1);
+
+const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const ua = s => s.split('-').reverse().join('.');
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+const isLate = t => t.status !== 'Виконано' && t.due < iso(new Date());
+
+async function call(name, args, done) {
+  $('msg').textContent = 'Зачекайте…';
+  $('save').disabled = true;
+  try {
+    const r = await fetch(API_URL, {method: 'POST', body: JSON.stringify({name, code, args})});
+    const res = await r.json();
+    if (res.error) throw new Error(res.error);
+    tasks = res.data.tasks;
+    fill(res.data.people);
+    if (done) done();
+    render();
+    $('msg').textContent = '';
+  } catch (e) {
+    $('msg').textContent = 'Помилка: ' + e.message;
+  }
+  $('save').disabled = false;
+}
+
+function fill(people) {
+  [['who','Оберіть виконавця'],['author','Оберіть себе'],['fwho','Усі виконавці']].forEach(([id, first]) => {
+    const old = $(id).value;
+    $(id).innerHTML = '<option value="">'+first+'</option>' + people.map(p => '<option>'+esc(p)+'</option>').join('');
+    $(id).value = old;
+  });
+}
+
+function render() {
+  const y = month.getFullYear(), m = month.getMonth();
+  $('mname').textContent = month.toLocaleDateString('uk-UA', {month:'long', year:'numeric'});
+  let html = ['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(d => '<small>'+d+'</small>').join('') + '<span></span>'.repeat((month.getDay()+6)%7);
+  for (let d = 1; d <= new Date(y, m+1, 0).getDate(); d++) {
+    const key = iso(new Date(y, m, d)), list = tasks.filter(t => t.due === key);
+    const cls = [list.length ? 'has' : '', list.some(isLate) ? 'late' : '', key === day ? 'on' : ''].join(' ');
+    html += '<button class="'+cls+'" data-day="'+key+'" title="Завдань: '+list.length+'">'+d+'</button>';
+  }
+  $('cal').innerHTML = html;
+
+  const soon = new Date(); soon.setDate(soon.getDate()+3);
+  const due = tasks.filter(t => t.status !== 'Виконано' && t.due <= iso(soon)).sort((a,b) => a.due.localeCompare(b.due));
+  $('remind').innerHTML = due.map(t => {
+    const when = isLate(t) ? 'Прострочено' : t.due === iso(new Date()) ? 'Сьогодні' : 'Скоро';
+    return '<div><b>'+when+', '+ua(t.due)+'</b>: '+esc(t.type)+' '+esc(t.doc)+', '+esc(t.who)+'</div>';
+  }).join('') || '<p>На найближчі 3 дні термінових завдань немає.</p>';
+
+  const prefix = day || iso(month).slice(0,7);
+  const q = $('search').value.toLowerCase();
+  const list = tasks.filter(t => (q || t.due.startsWith(prefix))
+    && (!$('fwho').value || t.who === $('fwho').value)
+    && (!$('fstatus').value || t.status === $('fstatus').value)
+    && (t.doc+' '+t.text).toLowerCase().includes(q))
+    .sort((a,b) => a.due.localeCompare(b.due));
+  $('rows').innerHTML = list.map(t => '<tr class="'+(isLate(t)?'late':'')+'"><td>'+esc(t.n)+'</td><td>'+esc(t.type)+'</td><td>'+esc(t.doc)+'</td><td class="text">'+esc(t.text)+'</td><td>'+ua(t.due)+'</td><td>'+esc(t.who)+'</td><td>'+esc(t.author)+'</td><td>'
+    + '<select class="s-'+t.status.split(' ')[0]+'" data-status="'+esc(t.id)+'" aria-label="Статус">'+STATUSES.map(s => '<option'+(s===t.status?' selected':'')+'>'+s+'</option>').join('')+'</select></td>'
+    + '<td><button data-edit="'+esc(t.id)+'">Змінити</button> <button data-del="'+esc(t.id)+'">Видалити</button></td></tr>').join('')
+    || '<tr><td colspan="9">Тут ще немає завдань. Додайте перше у формі вище.</td></tr>';
+}
+
+function clearForm() {
+  editId = '';
+  ['doc','text','due','who'].forEach(id => $(id).value = '');
+  $('status').value = 'В роботі';
+  $('author').disabled = false;
+  $('save').textContent = 'Зберегти завдання';
+}
+const typeChanged = () => $('docLabel').textContent = LABELS[$('type').value];
+
+$('enter').onclick = () => { code = $('code').value; call('load', [], () => { $('login').hidden = true; $('app').hidden = false; }); };
+$('code').onkeydown = e => { if (e.key === 'Enter') $('enter').click(); };
+$('type').onchange = typeChanged;
+$('cancel').onclick = clearForm;
+$('reload').onclick = () => call('load', []);
+$('save').onclick = () => {
+  const t = {id: editId};
+  ['type','doc','text','due','who','author','status'].forEach(k => t[k] = $(k).value.trim());
+  call('save', [t], () => { month = new Date(t.due.slice(0,7)+'-01T00:00'); day = ''; clearForm(); });
+};
+$('prev').onclick = () => { month.setMonth(month.getMonth()-1); day = ''; render(); };
+$('next').onclick = () => { month.setMonth(month.getMonth()+1); day = ''; render(); };
+$('all').onclick = () => { day = '2'; render(); };
+$('cal').onclick = e => { const d = e.target.dataset.day; if (d) { day = day === d ? '' : d; render(); } };
+['fwho','fstatus','search'].forEach(id => $(id).oninput = render);
+$('rows').onchange = e => {
+  const t = tasks.find(x => x.id === e.target.dataset.status);
+  if (t) call('save', [{...t, status: e.target.value}]);
+};
+$('rows').onclick = e => {
+  const {edit, del} = e.target.dataset;
+  if (del && confirm('Видалити це завдання?')) call('remove', [del], clearForm);
+  if (edit) {
+    const t = tasks.find(x => x.id === edit);
+    editId = edit;
+    ['type','doc','text','due','who','author','status'].forEach(k => $(k).value = t[k]);
+    $('author').disabled = true;
+    $('save').textContent = 'Зберегти зміни';
+    typeChanged();
+    $('type').scrollIntoView();
+  }
+};
+</script>
+</body>
+</html>
