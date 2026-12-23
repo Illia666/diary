@@ -123,7 +123,7 @@ summary{cursor:pointer;font-weight:800}
       <input id="search" placeholder="Пошук за № або змістом">
       <select id="order" aria-label="Сортування"><option value="1">Місяці: січень → грудень</option><option value="-1">Місяці: грудень → січень</option></select>
       <button id="all">Показати всі дати</button>
-      <button id="trash" hidden>Кошик</button><button id="reload">Оновити</button>
+      <button id="stats">Статистика</button><button id="trash" hidden>Кошик</button><button id="reload">Оновити</button>
     </div>
     <div class="scroll"><table>
       <thead><tr><th style="width:5%">№</th><th style="width:13%">Документ</th><th>Зміст</th><th style="width:14%">Термін</th><th style="width:17%">Виконавець</th><th style="width:15%">Статус</th><th style="width:52px"></th></tr></thead>
@@ -134,26 +134,27 @@ summary{cursor:pointer;font-weight:800}
 </div>
 <dialog id="dlg"><b id="dlgTitle"></b><p id="formMsg" role="status"></p>
     <div class="grid">
-      <label>Документ<select id="type"><option>Наказ</option><option>Службова записка</option><option>Лист</option></select></label>
+      <label class="wide">Шаблон<select id="tpl"></select></label><label>Документ<select id="type"><option>Наказ</option><option>Службова записка</option><option>Лист</option></select></label>
       <label><span id="docLabel">№ наказу</span><input id="doc"></label>
       <label>Дата документа<input id="docDate" type="date"></label><label>Від кого<select id="from"><option value="">Не вказано</option><option>Мінсоцполітики</option><option>Офіс Президента України</option><option>СКМУ</option><option>Мінмолодьспорт</option><option>Міжнародні організації</option><option>МВС</option><option>Мін’юст</option><option>Інше</option></select></label><label>Термін виконання<input id="due" type="date"></label><label>Контроль<select id="control"><option value="">Звичайний</option><option>На контролі</option></select></label>
       <label>Відповідальний<select id="who"></select></label>
       <label>Повтор<select id="repeat"><option value="">Не повторювати</option><option>Щотижня</option><option>Щомісяця</option><option>Щокварталу</option></select></label><label>Посилання на документ<input id="link" type="url" placeholder="https://"></label><label>Пріоритет<select id="priority"><option value="">Звичайний</option><option>Терміново</option></select></label><div class="wide">Співвиконавці<details id="coBox"><summary id="coSum">Оберіть співвиконавців</summary><div id="co"></div></details></div>
       <label>Статус<select id="status"><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select></label>
       <label class="wide">Зміст документа<textarea id="text" rows="3"></textarea></label>
-      <div class="wide row"><button class="main" id="save">Зберегти завдання</button><button id="cancel">Скасувати</button></div>
+      <div class="wide row"><button class="main" id="save">Зберегти завдання</button><button id="tplSave">Зберегти як шаблон</button><button id="cancel">Скасувати</button></div>
     </div>
   </dialog>
 <dialog id="ext"><b>Продовжити термін</b><div class="grid"><label>Новий термін<input id="extDate" type="date"></label><label class="wide">Пояснення<textarea id="extWhy" rows="3"></textarea></label><div class="wide row"><button class="main" id="extSend">Надіслати керівнику</button><button id="extNo">Скасувати</button></div></div></dialog>
 <dialog id="view"><div id="viewBody"></div><p><button class="main" id="viewClose">Закрити</button></p></dialog>
 <dialog id="done"><b>Відмітка про виконання</b><div class="grid"><label>Вихідний № відповіді<input id="outNo"></label><label>Дата відповіді<input id="outDate" type="date"></label><div class="wide row"><button class="main" id="doneSend">Позначити виконаним</button><button id="doneNo">Скасувати</button></div></div></dialog>
+<dialog id="stat"><div id="statBody"></div><p><button class="main" id="statClose">Закрити</button></p></dialog>
 </main>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbxhmz3c_wI9yS8RgYh3VWYxve_ggIpsqRHIDa0d8GCSL6k2rrn81-mZMdqVKmMD5y--dA/exec';
 const $ = id => document.getElementById(id);
 const LABELS = {'Наказ':'№ наказу','Службова записка':'Вихідний №','Лист':'Вхідний №'};
 const STATUSES = ['В роботі','Виконано','Не виконано'];
-let auth, all = [], admin = false, me = '', boss = false, extId = '', trash = false, tasks = [], editId = '', day = String(new Date().getFullYear());
+let auth, all = [], admin = false, me = '', boss = false, extId = '', trash = false, tpls = [], tasks = [], editId = '', day = String(new Date().getFullYear());
 let month = new Date(); month.setDate(1);
 
 const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -170,6 +171,8 @@ async function call(name, args, done) {
     const res = await r.json();
     if (res.error) throw new Error(res.error);
     all = res.data.tasks; admin = res.data.admin; me = res.data.me; boss = res.data.boss;
+    tpls = res.data.templates;
+    $('tpl').innerHTML = '<option value="">Без шаблону</option>' + tpls.map((x, i) => '<option value="'+i+'">'+esc(x.name)+'</option>').join('');
     auth = {u: res.data.me, t: res.data.token};
     try { if ($('keep').checked) localStorage.setItem('diary', JSON.stringify(auth)); } catch (e) {} fill(res.data.people);
     if (done) done();
@@ -202,7 +205,7 @@ const extra = t => (t.control ? '<small class="bad">★ На контролі</s
 const btn = (act, id, name) => '<button data-'+act+'="'+esc(id)+'">'+name+'</button>';
 const owner = t => admin || t.author === me;
 const involved = t => owner(t) || t.who.split('; ').includes(me);
-const acts = t => t.deleted ? (owner(t) ? btn('back', t.id, 'Відновити') : '') : (involved(t) ? btn('com', t.id, 'Коментар') + btn('fin', t.id, 'Відповідь') : '') + (t.who.split('; ').includes(me) && t.status !== 'Виконано' && !t.newDue ? btn('ext', t.id, 'Продовжити') : '') + (owner(t) ? btn('edit', t.id, 'Змінити') + btn('del', t.id, 'Видалити') : '');
+const acts = t => t.deleted ? (owner(t) ? btn('back', t.id, 'Відновити') : '') : (involved(t) ? btn('com', t.id, 'Коментар') + btn('fin', t.id, 'Відповідь') : '') + btn('copy', t.id, 'Копіювати') + (t.who.split('; ').includes(me) && t.status !== 'Виконано' && !t.newDue ? btn('ext', t.id, 'Продовжити') : '') + (owner(t) ? btn('edit', t.id, 'Змінити') + btn('del', t.id, 'Видалити') : '');
 
 const short = v => v.split('; ').map(n => { const [last, ...rest] = n.split(' '); return last + (rest.length ? ' ' + rest.map(x => x[0] + '.').join(' ') : ''); }).join(', ');
 const menu = t => { const a = acts(t); return a ? '<details class="menu"><summary aria-label="Дії">⋯</summary><div class="acts">'+a+'</div></details>' : ''; };
@@ -272,7 +275,7 @@ const coText = () => {
 };
 $('co').onchange = coText;
 const typeChanged = () => $('docLabel').textContent = LABELS[$('type').value];
-const openForm = title => { $('dlgTitle').textContent = title; $('formMsg').textContent = ''; typeChanged(); coText(); $('coBox').open = false; $('dlg').showModal(); };
+const openForm = title => { $('dlgTitle').textContent = title; $('formMsg').textContent = ''; typeChanged(); coText(); $('tpl').value = ''; $('coBox').open = false; $('dlg').showModal(); };
 const shift = (m) => { month.setMonth(month.getMonth()+m); day = day.length === 4 ? String(month.getFullYear()) : ''; render(); };
 
 async function loadNames() {
@@ -308,6 +311,33 @@ $('doneSend').onclick = () => {
   if (!no || !d) return alert('Вкажіть номер і дату відповіді');
   $('done').close();
   call('done', [extId, no, d]);
+};
+$('tpl').onchange = () => {
+  const x = tpls[$('tpl').value];
+  if (!x) return;
+  $('type').value = x.type; $('text').value = x.text; typeChanged();
+  if (Number(x.days) > 0) { const d = new Date(); d.setDate(d.getDate() + Number(x.days)); $('due').value = iso(d); }
+};
+$('tplSave').onclick = () => {
+  const text = $('text').value.trim();
+  if (!text) return alert('Спочатку впишіть зміст документа');
+  const name = prompt('Назва шаблону');
+  if (!name) return;
+  const days = prompt('Скільки днів на виконання? (можна залишити порожнім)') || '';
+  call('template', [name.trim(), $('type').value, text, days.trim()]);
+};
+$('statClose').onclick = () => $('stat').close();
+$('stats').onclick = () => {
+  const y = String(month.getFullYear()), by = {};
+  all.filter(t => !t.deleted && t.due.startsWith(y)).forEach(t => {
+    const r = by[t.from || 'Не вказано'] || (by[t.from || 'Не вказано'] = [0, 0, 0]);
+    r[0]++;
+    if (t.status === 'Виконано') r[1]++;
+    if (isLate(t)) r[2]++;
+  });
+  const rows = Object.entries(by).sort((a,b) => b[1][0] - a[1][0]).map(([k, r]) => '<tr><td>'+esc(k)+'</td><td>'+r.join('</td><td>')+'</td></tr>').join('');
+  $('statBody').innerHTML = '<b>Документи за відправниками, '+y+'</b><table><tr><th>Від кого</th><th>Усього</th><th>Виконано</th><th>Прострочено</th></tr>'+(rows || '<tr><td colspan="4">Завдань за цей рік немає.</td></tr>')+'</table>';
+  $('stat').showModal();
 };
 $('cancel').onclick = () => $('dlg').close();
 $('add').onclick = () => { clearForm(); openForm('Нове завдання'); };
@@ -350,7 +380,15 @@ $('rows').onclick = e => {
     const row = e.target.closest('tr[data-view]');
     if (row) show(all.find(t => t.id === row.dataset.view));
   }
-  const {edit, del, back, com, ext, yes, no, fin} = e.target.dataset;
+  const {edit, del, back, com, ext, yes, no, fin, copy} = e.target.dataset;
+  if (copy) {
+    const t = all.find(x => x.id === copy), w = t.who.split('; ');
+    clearForm();
+    ['type','text','priority','from','control'].forEach(k => $(k).value = t[k]);
+    $('who').value = w[0];
+    document.querySelectorAll('#co input').forEach(c => c.checked = w.slice(1).includes(c.value));
+    openForm('Копія завдання: вкажіть № і термін');
+  }
   if (fin) { const t = all.find(x => x.id === fin); extId = fin; $('outNo').value = t.outNo; $('outDate').value = t.outDate || iso(new Date()); $('done').showModal(); }
   if (ext) { extId = ext; $('extDate').value = $('extWhy').value = ''; $('ext').showModal(); }
   if (yes) call('decide', [yes, true]);
