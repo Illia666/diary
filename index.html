@@ -92,12 +92,15 @@ summary{cursor:pointer;font-weight:800}
 .menu summary{list-style:none;text-align:center;font-size:20px;border-radius:8px;background:var(--bg)}
 .menu summary::-webkit-details-marker{display:none}
 .menu .acts{position:absolute;right:0;z-index:5;background:#fff;padding:6px;border-radius:10px;box-shadow:0 8px 24px #14204a40;min-width:130px}
+datalist{display:none!important}
+#meName{font-weight:600;background:#ffffff1f;padding:6px 12px;border-radius:20px}
+#meName:empty{display:none}
 </style>
 </head>
 <body>
 <header>
 <div><p>Державна служба України у справах дітей</p><h1>Де наказ, Зін?</h1><p>Управління стратегічного розвитку, аналізу робочих процесів та міжнародного співробітництва</p></div>
-<div class="side"><span id="today"></span><button id="out" hidden>Вийти</button><button id="add" hidden>+ Нове завдання</button></div>
+<div class="side"><span id="today"></span><span id="meName"></span><button id="out" hidden>Вийти</button><button id="add" hidden>+ Нове завдання</button></div>
 </header>
 <main>
 <div id="login">
@@ -136,7 +139,7 @@ summary{cursor:pointer;font-weight:800}
     <div class="grid">
       <label class="wide">Шаблон<select id="tpl"></select></label><label>Документ<select id="type"><option>Наказ</option><option>Службова записка</option><option>Лист</option></select></label>
       <label><span id="docLabel">№ наказу</span><input id="doc"></label>
-      <label>Дата документа<input id="docDate" type="date"></label><label>Від кого<select id="from"><option value="">Не вказано</option><option>Мінсоцполітики</option><option>Офіс Президента України</option><option>СКМУ</option><option>Мінмолодьспорт</option><option>Міжнародні організації</option><option>МВС</option><option>Мін’юст</option><option>Інше</option></select></label><label>Термін виконання<input id="due" type="date"></label><label>Контроль<select id="control"><option value="">Звичайний</option><option>На контролі</option></select></label>
+      <label>Дата документа<input id="docDate" type="date"></label><label>Від кого<input id="from" list="fromList" placeholder="Оберіть або впишіть свій варіант" autocomplete="off"><datalist id="fromList"><option value="Мінсоцполітики"><option value="Офіс Президента України"><option value="СКМУ"><option value="Мінмолодьспорт"><option value="Міжнародні організації"><option value="МВС"><option value="Мін’юст"><option value="ОВА"><option value="Народний депутат"><option value="Громадянин"></datalist></label><label>За підписом<select id="signer"><option value="">Не вказано</option><option>Валентина Зозуля</option><option>Любов Верета</option><option>Лілія Кравчук</option><option>Олександр Пацкан</option></select></label><label>Термін виконання<input id="due" type="date"></label><label>Контроль<select id="control"><option value="">Звичайний</option><option>На контролі</option></select></label>
       <label>Відповідальний<select id="who"></select></label>
       <label>Повтор<select id="repeat"><option value="">Не повторювати</option><option>Щотижня</option><option>Щомісяця</option><option>Щокварталу</option></select></label><label>Посилання на документ<input id="link" type="url" placeholder="https://"></label><label>Пріоритет<select id="priority"><option value="">Звичайний</option><option>Терміново</option></select></label><div class="wide">Співвиконавці<details id="coBox"><summary id="coSum">Оберіть співвиконавців</summary><div id="co"></div></details></div>
       <label>Статус<select id="status"><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select></label>
@@ -171,6 +174,7 @@ async function call(name, args, done) {
     const res = await r.json();
     if (res.error) throw new Error(res.error);
     all = res.data.tasks; admin = res.data.admin; me = res.data.me; boss = res.data.boss;
+    $('meName').textContent = '👤 ' + me + (boss ? ' · керівник' : admin ? ' · адмін' : '');
     tpls = res.data.templates;
     $('tpl').innerHTML = '<option value="">Без шаблону</option>' + tpls.map((x, i) => '<option value="'+i+'">'+esc(x.name)+'</option>').join('');
     auth = {u: res.data.me, t: res.data.token};
@@ -198,6 +202,7 @@ const urgent = t => t.priority === 'Терміново' && t.status !== 'Вик�
 const decide = t => boss && t.newDue && !t.deleted ? btn('yes', t.id, 'Погодити') + btn('no', t.id, 'Відхилити') : '';
 const extra = t => (t.control ? '<small class="bad">★ На контролі</small>' : '')
   + (t.from ? '<small>Від: '+esc(t.from)+'</small>' : '')
+  + (t.signer ? '<small>Підпис: '+esc(t.signer)+'</small>' : '')
   + (t.outNo ? '<small>Відповідь № '+esc(t.outNo)+' від '+ua(t.outDate)+'</small>' : '') + (t.priority ? '<small class="bad">● Терміново</small>' : '')
   + (t.newDue ? '<small class="bad">Просять до '+ua(t.newDue)+': '+esc(t.reason)+'</small>'+decide(t) : '') + (/^https?:\/\//.test(t.link) ? '<small><a href="'+esc(t.link)+'" target="_blank" rel="noopener">Відкрити документ</a></small>' : '')
   + (t.repeat ? '<small>Повтор: '+esc(t.repeat)+'</small>' : '')
@@ -265,7 +270,7 @@ function render() {
 
 function clearForm() {
   editId = '';
-  ['doc','text','due','who','repeat','link','priority','docDate','from','control'].forEach(id => $(id).value = '');
+  ['doc','text','due','who','repeat','link','priority','docDate','from','signer','control'].forEach(id => $(id).value = '');
   $('status').value = 'В роботі';
   document.querySelectorAll('#co input').forEach(c => c.checked = false);
 }
@@ -345,7 +350,7 @@ $('reload').onclick = () => call('load', []);
 $('trash').onclick = () => { trash = !trash; day = trash ? '2' : ''; $('trash').textContent = trash ? 'До списку' : 'Кошик'; render(); };
 $('save').onclick = () => {
   const t = {id: editId};
-  ['type','doc','text','due','status','repeat','link','priority','docDate','from','control'].forEach(k => t[k] = $(k).value.trim());
+  ['type','doc','text','due','status','repeat','link','priority','docDate','from','signer','control'].forEach(k => t[k] = $(k).value.trim());
   const who = $('who').value;
   t.who = who ? [who, ...[...document.querySelectorAll('#co input:checked')].map(c => c.value).filter(n => n !== who)].join('; ') : '';
   if (t.link && !/^https?:\/\//i.test(t.link)) t.link = 'https://' + t.link;
@@ -368,7 +373,7 @@ $('viewClose').onclick = () => $('view').close();
 function show(t) {
   const row = (k, v) => v ? '<dt>'+k+'</dt><dd>'+esc(v)+'</dd>' : '';
   $('viewBody').innerHTML = '<b>'+esc(t.type)+' № '+esc(t.doc)+'</b><dl>'
-    + row('Порядковий №', t.n) + row('Зміст', t.text) + row('Дата документа', t.docDate && ua(t.docDate)) + row('Від кого', t.from) + row('Термін виконання', ua(t.due)) + row('Контроль', t.control) + row('Відповідь', t.outNo && '№ ' + t.outNo + ' від ' + ua(t.outDate)) + row('Статус', t.status)
+    + row('Порядковий №', t.n) + row('Зміст', t.text) + row('Дата документа', t.docDate && ua(t.docDate)) + row('Від кого', t.from) + row('За підписом', t.signer) + row('Термін виконання', ua(t.due)) + row('Контроль', t.control) + row('Відповідь', t.outNo && '№ ' + t.outNo + ' від ' + ua(t.outDate)) + row('Статус', t.status)
     + row('Пріоритет', t.priority) + row('Відповідальний', t.who.split('; ')[0]) + row('Співвиконавці', t.who.split('; ').slice(1).join('\n'))
     + row('Вніс', t.author) + row('Внесено', t.created) + row('Змінено', t.changed) + row('Повтор', t.repeat)
     + row('Запит на новий термін', t.newDue ? ua(t.newDue) + ': ' + t.reason : '') + row('Коментарі', t.comments) + '</dl>'
@@ -384,7 +389,7 @@ $('rows').onclick = e => {
   if (copy) {
     const t = all.find(x => x.id === copy), w = t.who.split('; ');
     clearForm();
-    ['type','text','priority','from','control'].forEach(k => $(k).value = t[k]);
+    ['type','text','priority','from','signer','control'].forEach(k => $(k).value = t[k]);
     $('who').value = w[0];
     document.querySelectorAll('#co input').forEach(c => c.checked = w.slice(1).includes(c.value));
     openForm('Копія завдання: вкажіть № і термін');
@@ -400,7 +405,7 @@ $('rows').onclick = e => {
     const t = all.find(x => x.id === edit), w = t.who.split('; ');
     clearForm();
     editId = edit;
-    ['type','doc','text','due','status','repeat','link','priority','docDate','from','control'].forEach(k => $(k).value = t[k]);
+    ['type','doc','text','due','status','repeat','link','priority','docDate','from','signer','control'].forEach(k => $(k).value = t[k]);
     $('who').value = w[0];
     document.querySelectorAll('#co input').forEach(c => c.checked = w.slice(1).includes(c.value));
     openForm('Зміна завдання');
