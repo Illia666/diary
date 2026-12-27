@@ -45,7 +45,7 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:12px}
 td small{display:block;color:var(--muted)}
 td small.bad{color:var(--red);font-weight:700}
 td select{width:100%;border:0;font-weight:700}
-.s-В{color:var(--accent);background:#e8ebfd}.s-Виконано{color:#12764f;background:#e0f4eb}.s-Не{color:var(--red);background:#fce2e5}
+.s-Новий{color:#8a5a00;background:#fff1c2}.s-В{color:var(--accent);background:#e8ebfd}.s-Виконано{color:#12764f;background:#e0f4eb}.s-Не{color:var(--red);background:#fce2e5}
 tr.late td{background:#fff3f4}
 .acts{display:flex;flex-direction:column;gap:4px}
 .acts button{padding:5px 8px}
@@ -122,7 +122,7 @@ datalist{display:none!important}
   <section>
     <div class="row">
       <select id="fwho" aria-label="Фільтр за виконавцем"></select>
-      <select id="fstatus" aria-label="Фільтр за статусом"><option value="">Усі статуси</option><option value="control">На контролі</option><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select>
+      <select id="fstatus" aria-label="Фільтр за статусом"><option value="">Усі статуси</option><option value="control">На контролі</option><option>Новий</option><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select>
       <input id="search" placeholder="Пошук за № або змістом">
       <select id="order" aria-label="Сортування"><option value="1">Місяці: січень → грудень</option><option value="-1">Місяці: грудень → січень</option></select>
       <button id="all">Показати всі дати</button>
@@ -137,12 +137,12 @@ datalist{display:none!important}
 </div>
 <dialog id="dlg"><b id="dlgTitle"></b><p id="formMsg" role="status"></p>
     <div class="grid">
-      <label class="wide">Шаблон<select id="tpl"></select></label><label>Документ<select id="type"><option>Наказ</option><option>Службова записка</option><option>Лист</option></select></label>
+      <label class="wide">Шаблон<select id="tpl"></select></label><label>Документ<select id="type"><option>Наказ</option><option>Службова записка</option><option>Лист</option><option>Розпорядження КМУ</option><option>Постанова КМУ</option></select></label>
       <label><span id="docLabel">№ наказу</span><input id="doc"></label>
-      <label>Дата документа<input id="docDate" type="date"></label><label>Від кого<input id="from" list="fromList" placeholder="Оберіть або впишіть свій варіант" autocomplete="off"><datalist id="fromList"><option value="Мінсоцполітики"><option value="Офіс Президента України"><option value="СКМУ"><option value="Мінмолодьспорт"><option value="Міжнародні організації"><option value="МВС"><option value="Мін’юст"><option value="ОВА"><option value="Народний депутат"><option value="Громадянин"></datalist></label><label>За підписом<select id="signer"><option value="">Не вказано</option><option>Валентина Зозуля</option><option>Любов Верета</option><option>Лілія Кравчук</option><option>Олександр Пацкан</option></select></label><label>Термін виконання<input id="due" type="date"></label><label>Контроль<select id="control"><option value="">Звичайний</option><option>На контролі</option></select></label>
+      <label>Дата реєстрації<input id="regDate" type="date"></label><label>Від кого<input id="from" list="fromList" placeholder="Оберіть або впишіть свій варіант" autocomplete="off"><datalist id="fromList"><option value="Мінсоцполітики"><option value="Офіс Президента України"><option value="СКМУ"><option value="Кабінет Міністрів України"><option value="Мінмолодьспорт"><option value="Міжнародні організації"><option value="МВС"><option value="Мін’юст"><option value="ОВА"><option value="Народний депутат"><option value="Громадянин"></datalist></label><label>За підписом<select id="signer"><option value="">Не вказано</option><option>Валентина Зозуля</option><option>Любов Верета</option><option>Лілія Кравчук</option><option>Олександр Пацкан</option></select></label><label>Термін виконання<input id="due" type="date"></label><label>Контроль<select id="control"><option value="">Звичайний</option><option>На контролі</option><option>Щоквартальний</option><option>Щорічний</option></select></label>
       <label>Відповідальний<select id="who"></select></label>
-      <label>Повтор<select id="repeat"><option value="">Не повторювати</option><option>Щотижня</option><option>Щомісяця</option><option>Щокварталу</option></select></label><label>Посилання на документ<input id="link" type="url" placeholder="https://"></label><label>Пріоритет<select id="priority"><option value="">Звичайний</option><option>Терміново</option></select></label><div class="wide">Співвиконавці<details id="coBox"><summary id="coSum">Оберіть співвиконавців</summary><div id="co"></div></details></div>
-      <label>Статус<select id="status"><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select></label>
+      <label>Повтор<select id="repeat"><option value="">Не повторювати</option><option>Щотижня</option><option>Щомісяця</option><option>Щокварталу</option><option>Щороку</option></select></label><label>Посилання на документ<input id="link" type="url" placeholder="https://"></label><label>Пріоритет<select id="priority"><option value="">Звичайний</option><option>Терміново</option></select></label><div class="wide">Співвиконавці<details id="coBox"><summary id="coSum">Оберіть співвиконавців</summary><div id="co"></div></details></div>
+      <label>Статус<select id="status"><option>Новий</option><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select></label>
       <label class="wide">Зміст документа<textarea id="text" rows="3"></textarea></label>
       <div class="wide row"><button class="main" id="save">Зберегти завдання</button><button id="tplSave">Зберегти як шаблон</button><button id="cancel">Скасувати</button></div>
     </div>
@@ -155,8 +155,8 @@ datalist{display:none!important}
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbxhmz3c_wI9yS8RgYh3VWYxve_ggIpsqRHIDa0d8GCSL6k2rrn81-mZMdqVKmMD5y--dA/exec';
 const $ = id => document.getElementById(id);
-const LABELS = {'Наказ':'№ наказу','Службова записка':'Вихідний №','Лист':'Вхідний №'};
-const STATUSES = ['В роботі','Виконано','Не виконано'];
+const LABELS = {'Наказ':'№ наказу','Службова записка':'Вихідний №','Лист':'Вхідний №','Розпорядження КМУ':'№ документа','Постанова КМУ':'№ документа'};
+const STATUSES = ['Новий','В роботі','Виконано','Не виконано'];
 let auth, all = [], admin = false, me = '', boss = false, extId = '', trash = false, tpls = [], tasks = [], editId = '', day = String(new Date().getFullYear());
 let month = new Date(); month.setDate(1);
 
@@ -200,7 +200,7 @@ function fill(people) {
 
 const urgent = t => t.priority === 'Терміново' && t.status !== 'Виконано';
 const decide = t => boss && t.newDue && !t.deleted ? btn('yes', t.id, 'Погодити') + btn('no', t.id, 'Відхилити') : '';
-const extra = t => (t.control ? '<small class="bad">★ На контролі</small>' : '')
+const extra = t => (t.control ? '<small class="bad">★ Контроль'+(t.control === 'На контролі' ? '' : ': '+esc(t.control.toLowerCase()))+'</small>' : '')
   + (t.from ? '<small>Від: '+esc(t.from)+'</small>' : '')
   + (t.signer ? '<small>Підпис: '+esc(t.signer)+'</small>' : '')
   + (t.outNo ? '<small>Відповідь № '+esc(t.outNo)+' від '+ua(t.outDate)+'</small>' : '') + (t.priority ? '<small class="bad">● Терміново</small>' : '')
@@ -262,7 +262,7 @@ function render() {
     .sort((a,b) => urgent(b) - urgent(a) || a.due.localeCompare(b.due) * $('order').value);
   let last = '';
   const group = t => { const k = urgent(t) ? 'Терміново' : t.due.slice(0,7); if (k === last) return ''; last = k; return '<tr class="group"><td colspan="7">'+(urgent(t) ? k : new Date(k+'-01T00:00').toLocaleDateString('uk-UA',{month:'long',year:'numeric'}))+'</td></tr>'; };
-  $('rows').innerHTML = list.map(t => group(t)+'<tr data-view="'+esc(t.id)+'" class="'+(isLate(t)?'late':'')+'"><td>'+esc(t.n)+'</td><td>'+esc(t.type)+'<small>'+esc(t.doc)+'</small></td><td>'+esc(t.text)+extra(t)+'</td><td>'+ua(t.due)+left(t)+'</td><td>'+esc(short(t.who))+'<small>Вніс: '+esc(short(t.author))+'</small></td><td>'
+  $('rows').innerHTML = list.map(t => group(t)+'<tr data-view="'+esc(t.id)+'" class="'+(isLate(t)?'late':'')+'"><td>'+esc(t.n)+'</td><td>'+esc(t.type)+'<small>'+esc(t.doc)+'</small></td><td><span style="white-space:pre-wrap">'+esc(t.text)+'</span>'+extra(t)+'</td><td>'+ua(t.due)+left(t)+'</td><td>'+esc(short(t.who))+'<small>Вніс: '+esc(short(t.author))+'</small></td><td>'
     + '<select '+(involved(t) ? '' : 'disabled ')+'class="s-'+t.status.split(' ')[0]+'" data-status="'+esc(t.id)+'" aria-label="Статус">'+STATUSES.map(s => '<option'+(s===t.status?' selected':'')+'>'+s+'</option>').join('')+'</select></td>'
     + '<td>'+menu(t)+'</td></tr>').join('')
     || '<tr><td colspan="7">Тут ще немає завдань. Натисніть «+ Нове завдання».</td></tr>';
@@ -270,8 +270,8 @@ function render() {
 
 function clearForm() {
   editId = '';
-  ['doc','text','due','who','repeat','link','priority','docDate','from','signer','control'].forEach(id => $(id).value = '');
-  $('status').value = 'В роботі';
+  ['doc','text','due','who','repeat','link','priority','regDate','from','signer','control'].forEach(id => $(id).value = '');
+  $('status').value = 'Новий';
   document.querySelectorAll('#co input').forEach(c => c.checked = false);
 }
 const coText = () => {
@@ -350,7 +350,7 @@ $('reload').onclick = () => call('load', []);
 $('trash').onclick = () => { trash = !trash; day = trash ? '2' : ''; $('trash').textContent = trash ? 'До списку' : 'Кошик'; render(); };
 $('save').onclick = () => {
   const t = {id: editId};
-  ['type','doc','text','due','status','repeat','link','priority','docDate','from','signer','control'].forEach(k => t[k] = $(k).value.trim());
+  ['type','doc','text','due','status','repeat','link','priority','regDate','from','signer','control'].forEach(k => t[k] = $(k).value.trim());
   const who = $('who').value;
   t.who = who ? [who, ...[...document.querySelectorAll('#co input:checked')].map(c => c.value).filter(n => n !== who)].join('; ') : '';
   if (t.link && !/^https?:\/\//i.test(t.link)) t.link = 'https://' + t.link;
@@ -373,7 +373,7 @@ $('viewClose').onclick = () => $('view').close();
 function show(t) {
   const row = (k, v) => v ? '<dt>'+k+'</dt><dd>'+esc(v)+'</dd>' : '';
   $('viewBody').innerHTML = '<b>'+esc(t.type)+' № '+esc(t.doc)+'</b><dl>'
-    + row('Порядковий №', t.n) + row('Зміст', t.text) + row('Дата документа', t.docDate && ua(t.docDate)) + row('Від кого', t.from) + row('За підписом', t.signer) + row('Термін виконання', ua(t.due)) + row('Контроль', t.control) + row('Відповідь', t.outNo && '№ ' + t.outNo + ' від ' + ua(t.outDate)) + row('Статус', t.status)
+    + row('Порядковий №', t.n) + row('Зміст', t.text) + row('Дата реєстрації', t.regDate && ua(t.regDate)) + row('Від кого', t.from) + row('За підписом', t.signer) + row('Термін виконання', ua(t.due)) + row('Контроль', t.control) + row('Відповідь', t.outNo && '№ ' + t.outNo + ' від ' + ua(t.outDate)) + row('Статус', t.status)
     + row('Пріоритет', t.priority) + row('Відповідальний', t.who.split('; ')[0]) + row('Співвиконавці', t.who.split('; ').slice(1).join('\n'))
     + row('Вніс', t.author) + row('Внесено', t.created) + row('Змінено', t.changed) + row('Повтор', t.repeat)
     + row('Запит на новий термін', t.newDue ? ua(t.newDue) + ': ' + t.reason : '') + row('Коментарі', t.comments) + '</dl>'
@@ -405,7 +405,7 @@ $('rows').onclick = e => {
     const t = all.find(x => x.id === edit), w = t.who.split('; ');
     clearForm();
     editId = edit;
-    ['type','doc','text','due','status','repeat','link','priority','docDate','from','signer','control'].forEach(k => $(k).value = t[k]);
+    ['type','doc','text','due','status','repeat','link','priority','regDate','from','signer','control'].forEach(k => $(k).value = t[k]);
     $('who').value = w[0];
     document.querySelectorAll('#co input').forEach(c => c.checked = w.slice(1).includes(c.value));
     openForm('Зміна завдання');
