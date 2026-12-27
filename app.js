@@ -8,6 +8,14 @@ let month = new Date(); month.setDate(1);
 const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const ua = s => s.split('-').reverse().join('.');
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+// термін пункту: дата 31.03.2027 або «II квартал 2028» у кінці рядка
+function itemDate(s) {
+  let m = s.match(/(\d{2})\.(\d{2})\.(\d{4})\s*р?\.?\s*$/);
+  if (m) return m[3] + '-' + m[2] + '-' + m[1];
+  m = s.match(/([IІV]+)\s*кв[^\d]*(\d{4})\s*р?\.?\s*$/i);
+  const q = m && ['I','II','III','IV'].indexOf(m[1].toUpperCase().replace(/І/g, 'I'));
+  return m && q >= 0 ? m[2] + '-' + ['03-31','06-30','09-30','12-31'][q] : '';
+}
 const isLate = t => t.status !== 'Виконано' && t.due < iso(new Date());
 
 async function call(name, args, done) {
@@ -52,6 +60,10 @@ const extra = t => (t.control ? '<small class="bad">★ Контроль'+(t.con
   + (t.newDue ? '<small class="bad">Просять до '+ua(t.newDue)+': '+esc(t.reason)+'</small>'+decide(t) : '') + (/^https?:\/\//.test(t.link) ? '<small><a href="'+esc(t.link)+'" target="_blank" rel="noopener">Відкрити документ</a></small>' : '')
   + (t.repeat ? '<small>Повтор: '+esc(t.repeat)+'</small>' : '')
   + '<small style="white-space:pre-wrap">'+esc(t.comments)+'</small>';
+function nextItem(t) {
+  const x = (t.items || '').split('\n').filter(s => !s.startsWith('✓') && itemDate(s)).sort((a, b) => itemDate(a).localeCompare(itemDate(b)))[0];
+  return x ? '<small' + (itemDate(x) < iso(new Date()) ? ' class="bad"' : '') + '>Найближчий пункт: ' + esc(x) + '</small>' : '';
+}
 const btn = (act, id, name) => '<button data-'+act+'="'+esc(id)+'">'+name+'</button>';
 const owner = t => admin || t.author === me;
 const involved = t => owner(t) || t.who.split('; ').includes(me);
@@ -102,12 +114,12 @@ function render() {
   const q = $('search').value.toLowerCase();
   const list = tasks.filter(t => (q || t.due.startsWith(prefix))
     && (!$('fwho').value || t.who.split('; ').includes($('fwho').value))
-    && (!$('fstatus').value || ($('fstatus').value === 'control' ? t.control : t.status === $('fstatus').value))
+    && (!$('fstatus').value || ($('fstatus').value === 'control' ? t.control : /^Що/.test($('fstatus').value) ? t.control === $('fstatus').value : t.status === $('fstatus').value))
     && (t.doc+' '+t.text).toLowerCase().includes(q))
     .sort((a,b) => urgent(b) - urgent(a) || a.due.localeCompare(b.due) * $('order').value);
   let last = '';
   const group = t => { const k = urgent(t) ? 'Терміново' : t.due.slice(0,7); if (k === last) return ''; last = k; return '<tr class="group"><td colspan="7">'+(urgent(t) ? k : new Date(k+'-01T00:00').toLocaleDateString('uk-UA',{month:'long',year:'numeric'}))+'</td></tr>'; };
-  $('rows').innerHTML = list.map(t => group(t)+'<tr data-view="'+esc(t.id)+'" class="'+(isLate(t)?'late':'')+'"><td>'+esc(t.n)+'</td><td>'+esc(t.type)+'<small>'+esc(t.doc)+'</small></td><td><span style="white-space:pre-wrap">'+esc(t.text)+'</span>'+extra(t)+'</td><td>'+ua(t.due)+left(t)+'</td><td>'+esc(short(t.who))+'<small>Вніс: '+esc(short(t.author))+'</small></td><td>'
+  $('rows').innerHTML = list.map(t => group(t)+'<tr data-view="'+esc(t.id)+'" class="'+(isLate(t)?'late':'')+'"><td>'+esc(t.n)+'</td><td>'+esc(t.type)+'<small>'+esc(t.doc)+'</small></td><td><span style="white-space:pre-wrap">'+esc(t.text)+'</span>'+nextItem(t)+extra(t)+'</td><td>'+ua(t.due)+left(t)+'</td><td>'+esc(short(t.who))+'<small>Вніс: '+esc(short(t.author))+'</small></td><td>'
     + '<select '+(involved(t) ? '' : 'disabled ')+'class="s-'+t.status.split(' ')[0]+'" data-status="'+esc(t.id)+'" aria-label="Статус">'+STATUSES.map(s => '<option'+(s===t.status?' selected':'')+'>'+s+'</option>').join('')+'</select></td>'
     + '<td>'+menu(t)+'</td></tr>').join('')
     || '<tr><td colspan="7">Тут ще немає завдань. Натисніть «+ Нове завдання».</td></tr>';
@@ -115,7 +127,7 @@ function render() {
 
 function clearForm() {
   editId = '';
-  ['doc','text','due','who','repeat','link','priority','regDate','from','signer','control'].forEach(id => $(id).value = '');
+  ['doc','text','due','who','repeat','link','priority','regDate','from','signer','control','items'].forEach(id => $(id).value = '');
   $('status').value = 'Новий';
   document.querySelectorAll('#co input').forEach(c => c.checked = false);
 }
@@ -195,16 +207,19 @@ $('reload').onclick = () => call('load', []);
 $('trash').onclick = () => { trash = !trash; day = trash ? '2' : ''; $('trash').textContent = trash ? 'До списку' : 'Кошик'; render(); };
 $('save').onclick = () => {
   const t = {id: editId};
-  ['type','doc','text','due','status','repeat','link','priority','regDate','from','signer','control'].forEach(k => t[k] = $(k).value.trim());
+  ['type','doc','text','due','status','repeat','link','priority','regDate','from','signer','control','items'].forEach(k => t[k] = $(k).value.trim());
   const who = $('who').value;
   t.who = who ? [who, ...[...document.querySelectorAll('#co input:checked')].map(c => c.value).filter(n => n !== who)].join('; ') : '';
   if (t.link && !/^https?:\/\//i.test(t.link)) t.link = 'https://' + t.link;
+  const same = all.find(x => !x.deleted && x.id !== editId && x.type === t.type && x.doc.trim().toLowerCase() === t.doc.toLowerCase());
+  if (t.doc && same && !confirm('Такий документ уже є: ' + same.type + ' № ' + same.doc + ' (завдання ' + same.n + '). Усе одно зберегти?')) return;
   call('save', [t], () => { month = new Date(t.due.slice(0,7)+'-01T00:00'); day = day.length === 4 ? t.due.slice(0,4) : ''; $('dlg').close(); });
 };
 $('prev').onclick = () => shift(-1);
 $('next').onclick = () => shift(1);
 $('yprev').onclick = () => shift(-12);
 $('ynext').onclick = () => shift(12);
+$('mine').onclick = () => { $('fwho').value = $('fwho').value === me ? '' : me; render(); };
 $('all').onclick = () => { day = '2'; render(); };
 $('cal').onclick = e => { const d = e.target.dataset.day; if (d) { day = day === d ? '' : d; render(); } };
 $('months').onchange = e => {
@@ -223,6 +238,14 @@ function show(t) {
     + row('Вніс', t.author) + row('Внесено', t.created) + row('Змінено', t.changed) + row('Повтор', t.repeat)
     + row('Запит на новий термін', t.newDue ? ua(t.newDue) + ': ' + t.reason : '') + row('Коментарі', t.comments) + '</dl>'
     + '<p>Посилання: ' + (/^https?:\/\//i.test(t.link) ? '<a href="'+esc(t.link)+'" target="_blank" rel="noopener">відкрити документ</a>' : esc(t.link || 'не додано')) + '</p>';
+  (t.items || '').split('\n').forEach((s, i) => {
+    if (!s.trim()) return;
+    const p = document.createElement('p'), c = document.createElement('input');
+    c.type = 'checkbox'; c.checked = s.startsWith('✓'); c.disabled = !involved(t) || !!t.deleted;
+    c.onchange = () => { $('view').close(); call('item', [t.id, i]); };
+    p.append(c, ' ' + s.replace(/^✓ /, ''));
+    $('viewBody').append(p);
+  });
   $('view').showModal();
 }
 $('rows').onclick = e => {
@@ -234,7 +257,7 @@ $('rows').onclick = e => {
   if (copy) {
     const t = all.find(x => x.id === copy), w = t.who.split('; ');
     clearForm();
-    ['type','text','priority','from','signer','control'].forEach(k => $(k).value = t[k]);
+    ['type','text','priority','from','signer','control','items'].forEach(k => $(k).value = t[k]);
     $('who').value = w[0];
     document.querySelectorAll('#co input').forEach(c => c.checked = w.slice(1).includes(c.value));
     openForm('Копія завдання: вкажіть № і термін');
@@ -250,7 +273,7 @@ $('rows').onclick = e => {
     const t = all.find(x => x.id === edit), w = t.who.split('; ');
     clearForm();
     editId = edit;
-    ['type','doc','text','due','status','repeat','link','priority','regDate','from','signer','control'].forEach(k => $(k).value = t[k]);
+    ['type','doc','text','due','status','repeat','link','priority','regDate','from','signer','control','items'].forEach(k => $(k).value = t[k]);
     $('who').value = w[0];
     document.querySelectorAll('#co input').forEach(c => c.checked = w.slice(1).includes(c.value));
     openForm('Зміна завдання');

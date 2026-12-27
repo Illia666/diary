@@ -32,10 +32,10 @@
   <section>
     <div class="row">
       <select id="fwho" aria-label="Фільтр за виконавцем"></select>
-      <select id="fstatus" aria-label="Фільтр за статусом"><option value="">Усі статуси</option><option value="control">На контролі</option><option>Новий</option><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select>
+      <select id="fstatus" aria-label="Фільтр за статусом"><option value="">Усі статуси</option><option value="control">Усі на контролі</option><option>Щоквартальний</option><option>Щорічний</option><option>Новий</option><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select>
       <input id="search" placeholder="Пошук за № або змістом">
       <select id="order" aria-label="Сортування"><option value="1">Місяці: січень → грудень</option><option value="-1">Місяці: грудень → січень</option></select>
-      <button id="all">Показати всі дати</button>
+      <button id="mine">Мої завдання</button><button id="all">Показати всі дати</button>
       <button id="stats">Статистика</button><button id="trash" hidden>Кошик</button><button id="reload">Оновити</button>
     </div>
     <div class="scroll"><table>
@@ -54,6 +54,7 @@
       <label>Повтор<select id="repeat"><option value="">Не повторювати</option><option>Щотижня</option><option>Щомісяця</option><option>Щокварталу</option><option>Щороку</option></select></label><label>Посилання на документ<input id="link" type="url" placeholder="https://"></label><label>Пріоритет<select id="priority"><option value="">Звичайний</option><option>Терміново</option></select></label><div class="wide">Співвиконавці<details id="coBox"><summary id="coSum">Оберіть співвиконавців</summary><div id="co"></div></details></div>
       <label>Статус<select id="status"><option>Новий</option><option>В роботі</option><option>Виконано</option><option>Не виконано</option></select></label>
       <label class="wide">Зміст документа<textarea id="text" rows="3"></textarea></label>
+      <label class="wide">Пункти з термінами (кожен з нового рядка)<textarea id="items" rows="5" placeholder="п. 9.5 - I квартал 2029&#10;п. 14 - 31.03.2028"></textarea></label>
       <div class="wide row"><button class="main" id="save">Зберегти завдання</button><button id="tplSave">Зберегти як шаблон</button><button id="cancel">Скасувати</button></div>
     </div>
   </dialog>
