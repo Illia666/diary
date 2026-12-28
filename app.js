@@ -277,6 +277,7 @@ function show(t) {
   };
   $('viewBody').append(bar);
   $('view').showModal();
+  $('view').scrollTop = 0;
 }
 ['late','remind'].forEach(id => {
   $(id).onclick = e => {
