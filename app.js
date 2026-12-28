@@ -99,7 +99,8 @@ function render() {
     + (day && day.length !== 4 ? '<option selected disabled>'+(day === '2' ? 'Усі дати' : ua(day))+'</option>' : '');
 
   const soon = new Date(); soon.setDate(soon.getDate()+3);
-  const item = (t, head) => '<div><b>'+head+'</b>: '+esc(t.type)+' '+esc(t.doc)+', '+esc(short(t.who))+'</div>';
+  const link = t => '<div data-view="'+esc(t.id)+'" role="button" tabindex="0" title="Відкрити завдання">';
+  const item = (t, head) => link(t)+'<b>'+head+'</b>: '+esc(t.type)+' '+esc(t.doc)+', '+esc(short(t.who))+'</div>';
   const overdue = tasks.filter(isLate).sort((a,b) => a.due.localeCompare(b.due));
   $('lateN').textContent = overdue.length;
   $('late').innerHTML = overdue.map(t => item(t, ua(t.due))).join('') || '<p>Протермінованих немає.</p>';
@@ -107,7 +108,7 @@ function render() {
   $('remindN').textContent = due.length;
   $('remind').innerHTML = due.map(t => {
     const when = t.due === iso(new Date()) ? 'Сьогодні' : 'Скоро';
-    return '<div><b>'+when+', '+ua(t.due)+'</b>: '+esc(t.type)+' '+esc(t.doc)+', '+esc(short(t.who))+'</div>';
+    return link(t)+'<b>'+when+', '+ua(t.due)+'</b>: '+esc(t.type)+' '+esc(t.doc)+', '+esc(short(t.who))+'</div>';
   }).join('') || '<p>На найближчі 3 дні термінових завдань немає.</p>';
 
   const prefix = day || iso(month).slice(0,7);
@@ -231,13 +232,16 @@ $('months').onchange = e => {
 $('rows').onchange = e => { const id = e.target.dataset.status; if (id) call('status', [id, e.target.value]); };
 $('viewClose').onclick = () => $('view').close();
 function show(t) {
-  const row = (k, v) => v ? '<dt>'+k+'</dt><dd>'+esc(v)+'</dd>' : '';
-  $('viewBody').innerHTML = '<b>'+esc(t.type)+' № '+esc(t.doc)+'</b><dl>'
-    + row('Порядковий №', t.n) + row('Зміст', t.text) + row('Дата реєстрації', t.regDate && ua(t.regDate)) + row('Від кого', t.from) + row('За підписом', t.signer) + row('Термін виконання', ua(t.due)) + row('Контроль', t.control) + row('Відповідь', t.outNo && '№ ' + t.outNo + ' від ' + ua(t.outDate)) + row('Статус', t.status)
-    + row('Пріоритет', t.priority) + row('Відповідальний', t.who.split('; ')[0]) + row('Співвиконавці', t.who.split('; ').slice(1).join('\n'))
-    + row('Вніс', t.author) + row('Внесено', t.created) + row('Змінено', t.changed) + row('Повтор', t.repeat)
-    + row('Запит на новий термін', t.newDue ? ua(t.newDue) + ': ' + t.reason : '') + row('Коментарі', t.comments) + '</dl>'
-    + '<p>Посилання: ' + (/^https?:\/\//i.test(t.link) ? '<a href="'+esc(t.link)+'" target="_blank" rel="noopener">відкрити документ</a>' : esc(t.link || 'не додано')) + '</p>';
+  const box = (k, html, cls) => '<div class="f '+(cls || '')+'"><dt>'+k+'</dt><dd>'+html+'</dd></div>';
+  const row = (k, v, cls) => v ? box(k, esc(v), cls) : '';
+  const people = (k, list) => list.length ? box(k, list.map(n => '<span class="chip"><i>'+esc(n.split(' ').slice(0,2).map(x => x[0]).join(''))+'</i>'+esc(n)+'</span>').join(''), 'full') : '';
+  $('viewBody').innerHTML = '<div class="vhead"><b>'+esc(t.type)+' № '+esc(t.doc)+'</b><div><span>'+esc(t.status)+'</span>'+(t.due ? '<span>📅 до '+ua(t.due)+'</span>' : '')+'</div></div>'
+    + (t.text ? '<div class="vtext">'+esc(t.text)+'</div>' : '') + '<dl>'
+    + row('# Порядковий №', t.n) + row('🗓 Дата реєстрації', t.regDate && ua(t.regDate)) + row('🏛 Від кого', t.from) + row('✍️ За підписом', t.signer) + row('⏰ Термін виконання', ua(t.due)) + row('👁 Контроль', t.control) + row('Відповідь', t.outNo && '№ ' + t.outNo + ' від ' + ua(t.outDate))
+    + row('🔥 Пріоритет', t.priority, 'hot') + people('👤 Відповідальний', t.who.split('; ').slice(0,1).filter(Boolean)) + people('👥 Співвиконавці', t.who.split('; ').slice(1))
+    + row('📝 Вніс', t.author, 'full meta') + row('Внесено', t.created, 'meta') + row('Змінено', t.changed, 'meta') + row('Повтор', t.repeat)
+    + row('Запит на новий термін', t.newDue ? ua(t.newDue) + ': ' + t.reason : '', 'full') + row('💬 Коментарі', t.comments, 'full') + '</dl>'
+    + (/^https?:\/\//i.test(t.link) ? '<a class="doclink" href="'+esc(t.link)+'" target="_blank" rel="noopener"><i>📄</i><span><strong>Відкрити документ</strong><small>'+esc(t.link.split('/')[2])+'</small></span><em>→</em></a>' : '<p>Посилання: ' + esc(t.link || 'не додано') + '</p>');
   (t.items || '').split('\n').forEach((s, i) => {
     if (!s.trim()) return;
     const p = document.createElement('p'), c = document.createElement('input');
@@ -248,6 +252,13 @@ function show(t) {
   });
   $('view').showModal();
 }
+['late','remind'].forEach(id => {
+  $(id).onclick = e => {
+    const el = e.target.closest('[data-view]');
+    if (el) show(all.find(t => t.id === el.dataset.view));
+  };
+  $(id).onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.target.click(); } };
+});
 $('rows').onclick = e => {
   if (!e.target.closest('button,select,a,.menu')) {
     const row = e.target.closest('tr[data-view]');
