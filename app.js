@@ -23,7 +23,7 @@ async function call(name, args, done) {
   $('msg').textContent = 'Зачекайте…';
   $('save').disabled = true;
   try {
-    const r = await fetch(API_URL, {method: 'POST', body: JSON.stringify({name, auth, args})});
+    const r = await fetch(API_URL, {method: 'POST', body: JSON.stringify({name, auth, args}), signal: name === 'status' && AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined});
     const res = await r.json();
     if (res.error) throw new Error(res.error);
     all = res.data.tasks; admin = res.data.admin; me = res.data.me; boss = res.data.boss;
@@ -121,7 +121,7 @@ function render() {
   let last = '';
   const group = t => { const k = urgent(t) ? 'Терміново' : t.due.slice(0,7); if (k === last) return ''; last = k; return '<tr class="group"><td colspan="7">'+(urgent(t) ? k : new Date(k+'-01T00:00').toLocaleDateString('uk-UA',{month:'long',year:'numeric'}))+'</td></tr>'; };
   $('rows').innerHTML = list.map(t => group(t)+'<tr data-view="'+esc(t.id)+'" class="'+(isLate(t)?'late':'')+'"><td>'+esc(t.n)+'</td><td>'+esc(t.type)+'<small>'+esc(t.doc)+'</small></td><td><span style="white-space:pre-wrap">'+esc(t.text)+'</span>'+nextItem(t)+extra(t)+'</td><td>'+ua(t.due)+left(t)+'</td><td>'+esc(short(t.who))+'<small>Вніс: '+esc(short(t.author))+'</small></td><td>'
-    + '<select '+(involved(t) ? '' : 'disabled ')+'class="s-'+t.status.split(' ')[0]+'" data-status="'+esc(t.id)+'" aria-label="Статус">'+STATUSES.map(s => '<option'+(s===t.status?' selected':'')+'>'+s+'</option>').join('')+'</select></td>'
+    + '<select '+(involved(t) ? '' : 'disabled title="Статус можуть змінювати виконавці, автор, керівник або адмін" ')+'class="s-'+t.status.split(' ')[0]+'" data-status="'+esc(t.id)+'" aria-label="Статус">'+STATUSES.map(s => '<option'+(s===t.status?' selected':'')+'>'+s+'</option>').join('')+'</select></td>'
     + '<td>'+menu(t)+'</td></tr>').join('')
     || '<tr><td colspan="7">Тут ще немає завдань. Натисніть «+ Нове завдання».</td></tr>';
 }
@@ -229,7 +229,20 @@ $('months').onchange = e => {
   render();
 };
 ['order','fwho','fstatus','search'].forEach(id => $(id).oninput = render);
-$('rows').onchange = e => { const id = e.target.dataset.status; if (id) call('status', [id, e.target.value]); };
+function setStatus(id, value) {
+  const t = all.find(x => x.id === id), old = t.status;
+  let ok = false;
+  t.status = value;
+  render();
+  call('status', [id, value], () => ok = true).then(() => {
+    if (ok) return;
+    all.filter(x => x.id === id).forEach(x => x.status = old);
+    render();
+    $('view').close();
+    alert('Не вдалося підтвердити збереження статусу. Натисніть «Оновити» та перевірте.\n' + $('msg').textContent);
+  });
+}
+$('rows').onchange = e => { const id = e.target.dataset.status; if (id) setStatus(id, e.target.value); };
 $('viewClose').onclick = () => $('view').close();
 function show(t) {
   const box = (k, html, cls) => '<div class="f '+(cls || '')+'"><dt>'+k+'</dt><dd>'+html+'</dd></div>';
@@ -250,6 +263,19 @@ function show(t) {
     p.append(c, ' ' + s.replace(/^✓ /, ''));
     $('viewBody').append(p);
   });
+  const bar = document.createElement('div');
+  bar.className = 'vacts';
+  bar.innerHTML = (involved(t) && !t.deleted ? '<div class="vstat">' + STATUSES.map(v => '<button data-set="'+v+'"'+(v === t.status ? ' class="on" aria-pressed="true"' : '')+'>'+(v === t.status ? '✓ ' : '')+v+'</button>').join('') + '</div>' : '')
+    + '<div>' + decide(t) + acts(t) + '</div>';
+  bar.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    $('view').close();
+    if (!b.dataset.set) return rowClick(e);
+    if (b.dataset.set !== t.status) setStatus(t.id, b.dataset.set);
+    show(all.find(x => x.id === t.id));
+  };
+  $('viewBody').append(bar);
   $('view').showModal();
 }
 ['late','remind'].forEach(id => {
@@ -259,7 +285,7 @@ function show(t) {
   };
   $(id).onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.target.click(); } };
 });
-$('rows').onclick = e => {
+function rowClick(e) {
   if (!e.target.closest('button,select,a,.menu')) {
     const row = e.target.closest('tr[data-view]');
     if (row) show(all.find(t => t.id === row.dataset.view));
@@ -289,4 +315,5 @@ $('rows').onclick = e => {
     document.querySelectorAll('#co input').forEach(c => c.checked = w.slice(1).includes(c.value));
     openForm('Зміна завдання');
   }
-};
+}
+$('rows').onclick = rowClick;

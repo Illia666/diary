@@ -120,3 +120,34 @@ datalist{display:none!important}
 .doclink small{display:block;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .doclink em{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:50%;background:var(--accent);color:#fff;font-style:normal;font-size:18px;transition:transform .15s}
 .doclink:hover em{transform:translateX(3px)}
+td select:disabled{opacity:.55;cursor:not-allowed;appearance:none}
+.vacts{margin-top:18px;padding:12px;background:var(--bg);border-radius:18px}
+.vacts>div{display:flex;flex-wrap:wrap;gap:8px}
+.vacts>div+div{margin-top:10px}
+.vacts>div:empty{display:none}
+.vacts button{display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:transform .15s,box-shadow .15s,background .15s}
+.vacts button:hover{transform:translateY(-2px);box-shadow:0 6px 14px #14204a24}
+.vacts>.vstat{gap:4px;padding:4px;background:#fff;border-radius:14px;box-shadow:0 2px 8px #14204a14}
+.vstat button{flex:1;padding:10px 8px;background:none;white-space:nowrap;color:var(--muted)}
+.vstat button::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--dot)}
+.vstat [data-set="Новий"]{--dot:#e5a100}
+.vstat [data-set="В роботі"]{--dot:#3552d6}
+.vstat [data-set="Виконано"]{--dot:#12764f}
+.vstat [data-set="Не виконано"]{--dot:#c22f3d}
+.vstat button.on{background:var(--dot);color:#fff;box-shadow:0 4px 12px #14204a33}
+.vstat button.on::before{display:none}
+.vacts>div:not(.vstat) button{flex:1 1 110px;flex-direction:column;gap:4px;padding:10px 8px;background:#fff;border:1.5px solid var(--line);border-radius:14px;font-size:12px}
+.vacts>div:not(.vstat) button:hover{border-color:var(--accent)}
+.vacts>div:not(.vstat) button::before{font-size:18px;line-height:1.2}
+.vacts [data-com]::before{content:'💬'}
+.vacts [data-fin]::before{content:'📨'}
+.vacts [data-copy]::before{content:'📋'}
+.vacts [data-ext]::before{content:'⏳'}
+.vacts [data-edit]::before{content:'✏️'}
+.vacts [data-del]::before{content:'🗑️'}
+.vacts [data-back]::before{content:'↩️'}
+.vacts [data-yes]::before{content:'✅'}
+.vacts [data-no]::before{content:'✖️'}
+.vacts>div:not(.vstat) [data-del]{background:#fff5f6;border-color:#f6c5cb;color:var(--red)}
+.vacts>div:not(.vstat) [data-del]:hover{border-color:var(--red)}
+@media(max-width:500px){.vacts>.vstat button{flex:1 1 45%}}
