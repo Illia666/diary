@@ -128,7 +128,7 @@ function render() {
 
 function clearForm() {
   editId = '';
-  ['doc','text','due','who','repeat','link','priority','regDate','from','signer','control','items'].forEach(id => $(id).value = '');
+  ['doc','text','due','who','repeat','link','priority','regDate','from','signer','control','items','remindDays'].forEach(id => $(id).value = '');
   $('status').value = 'Новий';
   document.querySelectorAll('#co input').forEach(c => c.checked = false);
 }
@@ -208,7 +208,7 @@ $('reload').onclick = () => call('load', []);
 $('trash').onclick = () => { trash = !trash; day = trash ? '2' : ''; $('trash').textContent = trash ? 'До списку' : 'Кошик'; render(); };
 $('save').onclick = () => {
   const t = {id: editId};
-  ['type','doc','text','due','status','repeat','link','priority','regDate','from','signer','control','items'].forEach(k => t[k] = $(k).value.trim());
+  ['type','doc','text','due','status','repeat','link','priority','regDate','from','signer','control','items','remindDays'].forEach(k => t[k] = $(k).value.trim());
   const who = $('who').value;
   t.who = who ? [who, ...[...document.querySelectorAll('#co input:checked')].map(c => c.value).filter(n => n !== who)].join('; ') : '';
   if (t.link && !/^https?:\/\//i.test(t.link)) t.link = 'https://' + t.link;
@@ -252,7 +252,7 @@ function show(t) {
     + (t.text ? '<div class="vtext">'+esc(t.text)+'</div>' : '') + '<dl>'
     + row('# Порядковий №', t.n) + row('🗓 Дата реєстрації', t.regDate && ua(t.regDate)) + row('🏛 Від кого', t.from) + row('✍️ За підписом', t.signer) + row('⏰ Термін виконання', ua(t.due)) + row('👁 Контроль', t.control) + row('Відповідь', t.outNo && '№ ' + t.outNo + ' від ' + ua(t.outDate))
     + row('🔥 Пріоритет', t.priority, 'hot') + people('👤 Відповідальний', t.who.split('; ').slice(0,1).filter(Boolean)) + people('👥 Співвиконавці', t.who.split('; ').slice(1))
-    + row('📝 Вніс', t.author, 'full meta') + row('Внесено', t.created, 'meta') + row('Змінено', t.changed, 'meta') + row('Повтор', t.repeat)
+    + row('📝 Вніс', t.author, 'full meta') + row('Внесено', t.created, 'meta') + row('Змінено', t.changed, 'meta') + row('Повтор', t.repeat) + row('🔔 Нагадати за (днів)', t.remindDays)
     + row('Запит на новий термін', t.newDue ? ua(t.newDue) + ': ' + t.reason : '', 'full') + row('💬 Коментарі', t.comments, 'full') + '</dl>'
     + (/^https?:\/\//i.test(t.link) ? '<a class="doclink" href="'+esc(t.link)+'" target="_blank" rel="noopener"><i>📄</i><span><strong>Відкрити документ</strong><small>'+esc(t.link.split('/')[2])+'</small></span><em>→</em></a>' : '<p>Посилання: ' + esc(t.link || 'не додано') + '</p>');
   (t.items || '').split('\n').forEach((s, i) => {
@@ -295,7 +295,7 @@ function rowClick(e) {
   if (copy) {
     const t = all.find(x => x.id === copy), w = t.who.split('; ');
     clearForm();
-    ['type','text','priority','from','signer','control','items'].forEach(k => $(k).value = t[k]);
+    ['type','text','priority','from','signer','control','items','remindDays'].forEach(k => $(k).value = t[k] || '');
     $('who').value = w[0];
     document.querySelectorAll('#co input').forEach(c => c.checked = w.slice(1).includes(c.value));
     openForm('Копія завдання: вкажіть № і термін');
@@ -311,7 +311,7 @@ function rowClick(e) {
     const t = all.find(x => x.id === edit), w = t.who.split('; ');
     clearForm();
     editId = edit;
-    ['type','doc','text','due','status','repeat','link','priority','regDate','from','signer','control','items'].forEach(k => $(k).value = t[k]);
+    ['type','doc','text','due','status','repeat','link','priority','regDate','from','signer','control','items','remindDays'].forEach(k => $(k).value = t[k] || '');
     $('who').value = w[0];
     document.querySelectorAll('#co input').forEach(c => c.checked = w.slice(1).includes(c.value));
     openForm('Зміна завдання');
