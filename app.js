@@ -7,6 +7,19 @@ let month = new Date(); month.setDate(1);
 
 const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const ua = s => s.split('-').reverse().join('.');
+// коли сервер створить наступне завдання і з яким терміном (правило як у daily в Apps Script)
+function repeatInfo(t) {
+  if (!t.repeat || !t.due || t.deleted) return '';
+  const d = new Date(t.due + 'T00:00:00Z'), day = d.getUTCDate();
+  if (t.repeat === 'Щотижня') d.setUTCDate(day + 7);
+  else {
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() + ({'Щомісяця': 1, 'Щороку': 12}[t.repeat] || 3));
+    d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  }
+  const now = new Date().toLocaleDateString('sv', {timeZone: 'Europe/Kyiv'});
+  return (t.due > now ? 'Оновиться ' + ua(t.due) : 'Оновиться під час найближчого запуску') + ' о 8:00 → новий термін ' + ua(d.toISOString().slice(0, 10));
+}
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
 // термін пункту: дата 31.03.2027 або «II квартал 2028» у кінці рядка
 function itemDate(s) {
@@ -58,7 +71,7 @@ const extra = t => (t.control ? '<small class="bad">★ Контроль'+(t.con
   + (t.signer ? '<small>Підпис: '+esc(t.signer)+'</small>' : '')
   + (t.outNo ? '<small>Відповідь № '+esc(t.outNo)+' від '+ua(t.outDate)+'</small>' : '') + (t.priority ? '<small class="bad">● Терміново</small>' : '')
   + (t.newDue ? '<small class="bad">Просять до '+ua(t.newDue)+': '+esc(t.reason)+'</small>'+decide(t) : '') + (/^https?:\/\//.test(t.link) ? '<small><a href="'+esc(t.link)+'" target="_blank" rel="noopener">Відкрити документ</a></small>' : '')
-  + (t.repeat ? '<small>Повтор: '+esc(t.repeat)+'</small>' : '')
+  + (t.repeat ? '<small class="rep">🔁 '+esc(t.repeat)+'<br>'+repeatInfo(t)+'</small>' : '')
   + '<small style="white-space:pre-wrap">'+esc(t.comments)+'</small>';
 function nextItem(t) {
   const x = (t.items || '').split('\n').filter(s => !s.startsWith('✓') && itemDate(s)).sort((a, b) => itemDate(a).localeCompare(itemDate(b)))[0];
@@ -252,7 +265,7 @@ function show(t) {
     + (t.text ? '<div class="vtext">'+esc(t.text)+'</div>' : '') + '<dl>'
     + row('# Порядковий №', t.n) + row('🗓 Дата реєстрації', t.regDate && ua(t.regDate)) + row('🏛 Від кого', t.from) + row('✍️ За підписом', t.signer) + row('⏰ Термін виконання', ua(t.due)) + row('👁 Контроль', t.control) + row('Відповідь', t.outNo && '№ ' + t.outNo + ' від ' + ua(t.outDate))
     + row('🔥 Пріоритет', t.priority, 'hot') + people('👤 Відповідальний', t.who.split('; ').slice(0,1).filter(Boolean)) + people('👥 Співвиконавці', t.who.split('; ').slice(1))
-    + row('📝 Вніс', t.author, 'full meta') + row('Внесено', t.created, 'meta') + row('Змінено', t.changed, 'meta') + row('Повтор', t.repeat) + row('🔔 Нагадати за (днів)', t.remindDays)
+    + row('📝 Вніс', t.author, 'full meta') + row('Внесено', t.created, 'meta') + row('Змінено', t.changed, 'meta') + row('🔁 Повтор', t.repeat ? t.repeat + '\n' + repeatInfo(t) : '', 'full') + row('🔔 Нагадати за (днів)', t.remindDays)
     + row('Запит на новий термін', t.newDue ? ua(t.newDue) + ': ' + t.reason : '', 'full') + row('💬 Коментарі', t.comments, 'full') + '</dl>'
     + (/^https?:\/\//i.test(t.link) ? '<a class="doclink" href="'+esc(t.link)+'" target="_blank" rel="noopener"><i>📄</i><span><strong>Відкрити документ</strong><small>'+esc(t.link.split('/')[2])+'</small></span><em>→</em></a>' : '<p>Посилання: ' + esc(t.link || 'не додано') + '</p>');
   (t.items || '').split('\n').forEach((s, i) => {

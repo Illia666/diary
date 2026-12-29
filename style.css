@@ -201,3 +201,6 @@ dialog input,dialog select,dialog textarea{font-size:16px}
 }
 .group td{text-transform:none}
 .group td::first-letter{text-transform:uppercase}
+
+.rep{display:inline-block;margin-top:5px;padding:5px 10px;border-radius:10px;background:#e8ebfd;color:var(--accent);font-weight:700}
+#viewBody .f dd{white-space:pre-line}
